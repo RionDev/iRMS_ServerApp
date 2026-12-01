@@ -248,13 +248,20 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
           <label style={labelStyle}>메모</label>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="엑셀의 etc 란. 자유 메모" style={{ ...selectStyle, resize: "vertical" }} />
         </div>
-        <div>
-          <label style={labelStyle}>상태</label>
-          <select style={selectStyle} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="2">활성</option>
-            <option value="3">오프라인 (꺼 둔 장비)</option>
-          </select>
-        </div>
+        {(!server || !server.first_seen_at) ? (
+          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: theme.fontSize.base, color: theme.colors.text, cursor: "pointer" }}>
+            <input type="checkbox" checked={status === "3"} onChange={(e) => setStatus(e.target.checked ? "3" : "2")} />
+            오프라인 <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>— 에이전트 미설치·꺼진 장비. 체크하면 "미수신" 대신 "오프라인" 으로 표시</span>
+          </label>
+        ) : (
+          <div>
+            <label style={labelStyle}>상태</label>
+            <select style={selectStyle} value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="2">활성</option>
+              <option value="3">비활성</option>
+            </select>
+          </div>
+        )}
         {!server && (
           <p style={{ margin: 0, fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>
             에이전트를 설치하면 자동으로 등록되므로, 직접 등록은 에이전트를 설치할 수 없는 장비(NAS·스위치 등)에만 쓰세요.
