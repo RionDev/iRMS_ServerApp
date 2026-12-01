@@ -197,11 +197,15 @@ export interface ServerListQuery {
   state?: ServerState;
   q?: string;
   os?: string;
+  /** 관리 팀 (ENGINE / ANALYST) */
+  team?: string;
 }
 
 export interface ServerWriteRequest {
   ip?: string;
   name?: string;
+  /** 관리 팀 teams.idx (1=ENGINE, 2=ANALYST), null 이면 없음 */
+  teams?: number | null;
   /** 에이전트 보고 전까지의 OS (보고가 오면 에이전트 값으로 덮임) */
   os?: string;
   location?: string;

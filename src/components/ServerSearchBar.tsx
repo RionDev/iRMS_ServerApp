@@ -23,11 +23,13 @@ export function ServerSearchBar({ onSearch, state, onStateChange, actions }: Ser
   const { theme } = useThemeStore();
   const [os, setOs] = useState("");
   const [q, setQ] = useState("");
+  const [team, setTeam] = useState("");
 
   const build = (): ServerFilters => {
     const f: ServerFilters = {};
     if (os.trim()) f.os = os.trim();
     if (q.trim()) f.q = q.trim();
+    if (team) f.team = team;
     return f;
   };
 
@@ -35,8 +37,13 @@ export function ServerSearchBar({ onSearch, state, onStateChange, actions }: Ser
     <div>
       <SearchBar
         onSearch={() => onSearch(build())}
-        onReset={() => { setOs(""); setQ(""); onSearch({}); }}
+        onReset={() => { setOs(""); setQ(""); setTeam(""); onSearch({}); }}
       >
+        <SearchSelect value={team} onChange={(e) => setTeam(e.target.value)} aria-label="팀" style={{ width: "130px" }}>
+          <option value="">팀 전체</option>
+          <option value="ENGINE">Engine</option>
+          <option value="ANALYST">Analyst</option>
+        </SearchSelect>
         <SearchInput placeholder="OS (예: Ubuntu, Windows)" value={os} onChange={(e) => setOs(e.target.value)} aria-label="OS" style={{ width: "180px" }} />
         <SearchInput placeholder="이름, 호스트명, IP, 용도로 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" style={{ flex: 1 }} />
       </SearchBar>

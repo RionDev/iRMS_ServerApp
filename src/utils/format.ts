@@ -14,7 +14,7 @@ export function unreportedLabel(s: Server): string {
   return STATE_LABEL[s.state];
 }
 
-export const TEAM_NAME: Record<number, string> = { 1: "엔진", 2: "분석" };
+export const TEAM_NAME: Record<number, string> = { 1: "Engine", 2: "Analyst" };   // users 와 같은 라벨
 
 export function teamLabel(teams: number | null): string {
   return teams == null ? "-" : (TEAM_NAME[teams] ?? String(teams));

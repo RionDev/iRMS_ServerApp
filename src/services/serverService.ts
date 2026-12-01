@@ -23,7 +23,7 @@ export async function getServers(
   size: number = 50,
 ): Promise<Page<Server>> {
   const res = await apiClient.get<Page<Server>>(`${BASE}/servers`, {
-    params: { cursor, snapshot_idx: snapshotIdx, size, state: query.state, q: query.q, os: query.os },
+    params: { cursor, snapshot_idx: snapshotIdx, size, state: query.state, q: query.q, os: query.os, team: query.team },
   });
   return res.data;
 }

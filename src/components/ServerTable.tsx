@@ -2,7 +2,7 @@ import { BaseTable, type TableColumn } from "@common/components/BaseTable";
 import { useThemeStore } from "@common/stores/themeStore";
 import { useMemo } from "react";
 import type { Server } from "../types/server";
-import { stateReasons, timeAgo, serverTitle } from "../utils/format";
+import { stateReasons, timeAgo, serverTitle, teamLabel } from "../utils/format";
 import { HoverCard } from "./HoverCard";
 import { stateColor, StateBadge } from "./StateBadge";
 import { Meter } from "./Meter";
@@ -48,6 +48,7 @@ export function ServerTable({ servers, onSelect }: ServerTableProps) {
         cellStyle: { textAlign: "left" },
       },
       { key: "ip", label: "IP", render: (s) => <span style={{ fontFamily: "ui-monospace, Menlo, Consolas, monospace" }}>{s.ip}</span> },
+      { key: "teams", label: "팀", render: (s) => s.teams != null ? teamLabel(s.teams) : <span style={muted}>-</span> },
       { key: "purpose", label: "용도", render: (s) => s.purpose ? <span title={s.purpose}>{s.purpose}</span> : <span style={muted}>-</span> },
       { key: "os", label: "OS", render: (s) => s.os ?? <span style={muted}>-</span> },
       { key: "cpu_pct", label: "CPU", render: (s) => s.online ? <Meter value={s.cpu_pct} /> : <span style={muted}>-</span> },

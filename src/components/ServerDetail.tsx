@@ -14,7 +14,7 @@ import {
   getServerMetrics,
 } from "../services/serverService";
 import type { MetricPoint, Server, ServerCredential, ServerEvent, ServerHardware, ServerHistory } from "../types/server";
-import { driftLabel, formatDateTime, hoursLabel, sizeLabel, stateReasons, timeAgo, uptimeLabel, serverTitle } from "../utils/format";
+import { driftLabel, formatDateTime, hoursLabel, sizeLabel, stateReasons, timeAgo, uptimeLabel, serverTitle, teamLabel } from "../utils/format";
 import { InstallGuideModal } from "./InstallGuide";
 import { displayPort, parsePorts } from "../utils/ports";
 import { parseIpList } from "../utils/iplist";
@@ -148,6 +148,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
 
       {dl([
         ["IP", <span style={mono}>{s.ip}</span>],
+        ["관리 팀", s.teams != null ? teamLabel(s.teams) : null],
         ["용도", s.purpose],
         ["담당자", s.manager],
         ["메모", s.description ? <span style={{ whiteSpace: "pre-wrap" }}>{s.description}</span> : null],

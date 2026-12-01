@@ -40,6 +40,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   const [allowedIps, setAllowedIps] = useState<IpEntry[]>([]);
   const [outboundIps, setOutboundIps] = useState<IpEntry[]>([]);
   const [name, setName] = useState("");
+  const [teams, setTeams] = useState<string>("");   // "" 없음, "1" Engine, "2" Analyst
   const [os, setOs] = useState("");
   const [osOptions, setOsOptions] = useState<ComboOption[]>([]);
   const [location, setLocation] = useState("");
@@ -65,6 +66,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
     setAllowedIps(parseIpList(server?.allowed_ips));
     setOutboundIps(parseIpList(server?.outbound_ips));
     setName(server?.name ?? "");
+    setTeams(server?.teams != null ? String(server.teams) : "");
     setOs(server?.os ?? "");
     setLocation(server?.location ?? "");
     setAccounts((server?.accounts ?? []).map((a) => ({ access: a.access, port: a.port ?? "", account: a.account ?? "", password: "", has_password: a.has_password })));
@@ -113,6 +115,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
       outbound_ips: clr(formatIpList(outboundIps), server?.outbound_ips),
       accounts: accounts.filter((a) => a.access.trim()).map((a) => ({ access: a.access.trim(), port: a.port?.trim() || undefined, account: a.account?.trim() || undefined, password: a.password || undefined })),
       name: clr(name.trim(), server?.name),
+      teams: teams ? Number(teams) : (server?.teams != null ? null : undefined),
       ...(!server || !server.first_seen_at ? { os: os.trim() } : {}),
       location: clr(location.trim(), server?.location),
       description: clr(description.trim(), server?.description),
@@ -175,6 +178,14 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
           </div>
         )}
         <Input label="이름" value={name} onChange={(e) => setName(e.target.value)} placeholder={server?.hostname && !/^localhost/i.test(server.hostname) ? server.hostname : "예: ESXi 호스트 1, 빌드 서버"} />
+        <div>
+          <label style={labelStyle}>관리 팀</label>
+          <select style={selectStyle} value={teams} onChange={(e) => setTeams(e.target.value)}>
+            <option value="">(없음)</option>
+            <option value="1">Engine</option>
+            <option value="2">Analyst</option>
+          </select>
+        </div>
         <div>
           <label style={labelStyle}>용도 (여러 개면 줄 추가 — 저장은 콤마로 합침)</label>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
