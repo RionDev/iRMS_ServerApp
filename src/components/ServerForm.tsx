@@ -119,8 +119,9 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
       ...(!server || !server.first_seen_at ? { os: os.trim() } : {}),
       location: clr(location.trim(), server?.location),
       description: clr(description.trim(), server?.description),
-      status: Number(status),
+      status: server?.status === 1 ? 2 : Number(status),   // 승인 대기 서버는 저장 = 승인
     };
+    if (server?.status === 1 && !teams) { alert("승인하려면 관리 팀을 골라 주세요."); return; }
     if (!server) data.ip = ip.trim();
     setSaving(true);
     try {
@@ -164,7 +165,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={server ? "서버 정보 수정" : "서버 등록"} staticBackdrop>
+    <Modal isOpen={isOpen} onClose={onClose} title={server?.status === 1 ? "서버 승인" : server ? "서버 정보 수정" : "서버 등록"} staticBackdrop>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {server ? (
           <Input label="IP (변경 불가)" value={server.ip} readOnly disabled />
@@ -259,7 +260,11 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
           <label style={labelStyle}>메모</label>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="엑셀의 etc 란. 자유 메모" style={{ ...selectStyle, resize: "vertical" }} />
         </div>
-        {(!server || !server.first_seen_at) ? (
+        {server?.status === 1 ? (
+          <div style={{ padding: "10px 12px", borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceMuted, fontSize: theme.fontSize.sm, color: theme.colors.text }}>
+            <b style={{ color: theme.colors.warning }}>승인 대기</b> — 관리 팀을 고르고 저장하면 승인됩니다.{!teams && <span style={{ color: theme.colors.danger }}> 관리 팀을 골라 주세요.</span>}
+          </div>
+        ) : (!server || !server.first_seen_at) ? (
           <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: theme.fontSize.base, color: theme.colors.text, cursor: "pointer" }}>
             <input type="checkbox" checked={status === "3"} onChange={(e) => setStatus(e.target.checked ? "3" : "2")} />
             오프라인 <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>— 에이전트 미설치·꺼진 장비. 체크하면 "미수신" 대신 "오프라인" 으로 표시</span>
@@ -280,7 +285,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
         )}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
           <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
-          <Button type="submit" disabled={saving}>{server ? "저장" : "등록"}</Button>
+          <Button type="submit" disabled={saving}>{server?.status === 1 ? "승인" : server ? "저장" : "등록"}</Button>
         </div>
       </form>
     </Modal>

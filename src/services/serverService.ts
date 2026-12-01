@@ -8,6 +8,7 @@ import type {
   ServerCredential,
   ServerEvent,
   ServerHistory,
+  AgentLatest,
   ServerHardware,
   ServerListQuery,
   ServerSummary,
@@ -23,7 +24,7 @@ export async function getServers(
   size: number = 50,
 ): Promise<Page<Server>> {
   const res = await apiClient.get<Page<Server>>(`${BASE}/servers`, {
-    params: { cursor, snapshot_idx: snapshotIdx, size, state: query.state, q: query.q, os: query.os, team: query.team },
+    params: { cursor, snapshot_idx: snapshotIdx, size, state: query.state, q: query.q, os: query.os, team: query.team, pending: query.pending || undefined },
   });
   return res.data;
 }
@@ -113,4 +114,9 @@ export async function deleteServer(idx: number): Promise<void> {
 export async function getServerCredentials(idx: number, myPassword: string): Promise<ServerCredential[]> {
   const res = await apiClient.post<{ accounts: ServerCredential[] }>(`${BASE}/servers/${idx}/credentials`, { password: myPassword });
   return res.data.accounts;
+}
+
+export async function getAgentLatest(): Promise<AgentLatest> {
+  const res = await apiClient.get<AgentLatest>(`${BASE}/agents/latest`);
+  return res.data;
 }

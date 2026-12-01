@@ -119,7 +119,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
     <div style={{ padding: "24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
         <div>
-          <StateBadge server={s} />
+          <StateBadge server={s} />{s.status === 1 && <span style={{ marginLeft: "8px", fontSize: theme.fontSize.sm, fontWeight: 600, color: theme.colors.warning }}>승인 대기 — 에이전트가 자동 등록한 서버. "승인" 으로 관리 팀을 정하세요</span>}
           <h2 style={{ margin: "8px 0 0", fontSize: theme.fontSize.xxl, color: theme.colors.text }}>{serverTitle(s)}</h2>
           {(s.state === "warning" || s.state === "danger") && (
             <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: theme.fontSize.sm, color: stateColor(theme, s.state) }}>
@@ -130,6 +130,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
         <Button variant="secondary" onClick={onClose}>닫기</Button>
       </div>
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+        {s.status === 1 && can(ServerFeature.MANAGE) && <Button onClick={() => onEdit(s)} title="관리 팀을 정하고 저장하면 승인됩니다">승인</Button>}
         {s.state === "unreported" && <Button onClick={() => setInstallOpen(true)}>에이전트 설치</Button>}
         {can(ServerFeature.CREDENTIALS) && s.can_view_credentials && <Button variant="secondary" onClick={() => setCredOpen(true)}>접속 정보</Button>}
         {can(ServerFeature.MANAGE) && <Button variant="secondary" onClick={() => onEdit(s)}>정보 수정</Button>}

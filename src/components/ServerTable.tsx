@@ -44,7 +44,7 @@ export function ServerTable({ servers, onSelect }: ServerTableProps) {
       },
       {
         key: "hostname", label: "이름",
-        render: (s) => <b style={{ fontWeight: 500 }} title={s.hostname ?? undefined}>{serverTitle(s)}</b>,
+        render: (s) => <b style={{ fontWeight: 500 }} title={s.hostname ?? undefined}>{serverTitle(s)}{s.status === 1 && <span style={{ marginLeft: "6px", fontSize: "11px", fontWeight: 600, color: theme.colors.warning, border: `1px solid ${theme.colors.warning}`, borderRadius: "4px", padding: "0 4px" }}>승인 대기</span>}</b>,
         cellStyle: { textAlign: "left" },
       },
       { key: "ip", label: "IP", render: (s) => <span style={{ fontFamily: "ui-monospace, Menlo, Consolas, monospace" }}>{s.ip}</span> },

@@ -68,6 +68,8 @@ export interface ServerSummary {
   danger: number;
   offline: number;
   unreported: number;
+  /** 승인 대기 (자동 등록 뒤 팀 리더 승인 전) */
+  pending: number;
 }
 
 export interface MetricPoint {
@@ -154,7 +156,7 @@ export interface ServerCredential {
   password: string | null;
 }
 
-export type AuditAction = "credentials_view" | "server_create" | "server_update" | "accounts_change" | "history_change" | "server_delete" | "auto_register" | "other";
+export type AuditAction = "credentials_view" | "server_create" | "server_update" | "accounts_change" | "history_change" | "server_delete" | "auto_register" | "server_approve" | "other";
 
 export interface AuditEntry {
   idx: number;
@@ -199,6 +201,8 @@ export interface ServerListQuery {
   os?: string;
   /** 관리 팀 (ENGINE / ANALYST) */
   team?: string;
+  /** true 면 승인 대기만 */
+  pending?: boolean;
 }
 
 export interface ServerWriteRequest {
@@ -218,4 +222,12 @@ export interface ServerWriteRequest {
   accounts?: ServerAccountInput[];
   description?: string;
   status?: number;
+}
+
+/** argus 플랫폼별 최신 버전 (GET /agents/latest) */
+export interface AgentLatest {
+  versions: Record<string, string>;
+  fetched_at: number | null;
+  stale: boolean;
+  available: boolean;
 }

@@ -9,29 +9,37 @@ import { useEffect, useMemo, useState } from "react";
 import { StateBadge } from "../components/StateBadge";
 import { SERVER_APP } from "../features";
 import { useServerNavItems } from "../navigation";
-import { getAllServers } from "../services/serverService";
-import type { Server } from "../types/server";
-import { driftLabel, timeAgo } from "../utils/format";
+import { getAgentLatest, getAllServers } from "../services/serverService";
+import type { AgentLatest, Server } from "../types/server";
+import { AGENT_PLATFORMS, agentPlatform, compareVersion, driftLabel, timeAgo } from "../utils/format";
 import { InstallGuideModal } from "../components/InstallGuide";
 
-/** 목업 "에이전트": 서버별 에이전트 버전 · 마지막 수신. 최신 버전은 보고된 버전 중 가장 높은 것 */
+/** "에이전트": 서버별 에이전트 버전 · 마지막 수신. 최신 버전은 플랫폼별(GitLab <플랫폼>/VERSION) — OS 문자열로 플랫폼을 정해 숫자 비교 */
 export function AgentPage() {
   useAppAccess(SERVER_APP);
   const { theme } = useThemeStore();
   const navItems = useServerNavItems();
   const [servers, setServers] = useState<Server[] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [latest, setLatest] = useState<AgentLatest | null>(null);
 
   useEffect(() => {
     let mounted = true;
     getAllServers().then((s) => mounted && setServers(s)).catch(() => mounted && setServers([]));
+    getAgentLatest().then((l) => mounted && setLatest(l)).catch(() => mounted && setLatest(null));
     return () => { mounted = false; };
   }, []);
 
-  const latest = useMemo(() => {
-    const vs = (servers ?? []).map((s) => s.agent_version).filter((v): v is string => !!v);
-    return vs.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] ?? null;
-  }, [servers]);
+  // 플랫폼 최신을 모르면(설정 없음·조회 실패·해당 플랫폼 없음) "업데이트 필요" 를 띄우지 않는다
+  const needsUpdate = (s: Server): boolean => {
+    if (!latest?.available || !s.agent_version) return false;
+    const p = agentPlatform(s.os); if (!p) return false;
+    const lv = latest.versions[p]; if (!lv) return false;
+    return compareVersion(s.agent_version, lv) < 0;
+  };
+  const latestLine = useMemo(() => latest?.available
+    ? AGENT_PLATFORMS.filter((p) => latest.versions[p]).map((p) => `${p} ${latest.versions[p]}`).join(" · ") + (latest.stale ? " (GitLab 조회 실패 — 마지막 값)" : "")
+    : null, [latest]);
 
   const muted = { color: theme.colors.textMuted };
   const columns: TableColumn<Server>[] = [
@@ -44,7 +52,7 @@ export function AgentPage() {
         if (s.state === "unreported") return <StateBadge server={s} />;
         if (s.state === "offline") return <StateBadge state="offline" label="응답 없음" />;
         if (!s.agent_version) return <StateBadge state="warning" label="구버전 (버전 미보고)" />;
-        return latest && s.agent_version !== latest
+        return needsUpdate(s)
           ? <span>{s.agent_version} <StateBadge state="warning" label="업데이트 필요" /></span>
           : <span>{s.agent_version}</span>;
       },
@@ -57,7 +65,7 @@ export function AgentPage() {
     <AppLayout title="에이전트" appName="서버" sidebarItems={navItems} version={__APP_VERSION__} contentMaxWidth="1400px">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px" }}>
         <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.base }}>
-          각 서버에 설치된 argus 에이전트 상태{latest && ` · 최신 버전 ${latest}`}
+          각 서버에 설치된 argus 에이전트 상태{latestLine && ` · 최신 ${latestLine}`}
         </span>
         <Button variant="secondary" onClick={() => setGuideOpen(true)}>설치 명령 보기</Button>
       </div>

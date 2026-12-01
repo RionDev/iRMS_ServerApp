@@ -24,6 +24,7 @@ export function ServerStats({ reloadKey }: ServerStatsProps) {
     { label: "경고 · 위험", value: s ? s.warning + s.danger : null, color: theme.colors.warning },
     { label: "오프라인", value: s?.offline ?? null, color: theme.colors.danger },
     { label: "미수신", value: s?.unreported ?? null, color: theme.colors.textMuted },
+    { label: "승인 대기", value: s?.pending ?? null, color: theme.colors.warning },
   ];
 
   return (

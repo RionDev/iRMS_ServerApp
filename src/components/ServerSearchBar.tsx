@@ -24,12 +24,14 @@ export function ServerSearchBar({ onSearch, state, onStateChange, actions }: Ser
   const [os, setOs] = useState("");
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("");
+  const [pending, setPending] = useState(false);
 
   const build = (): ServerFilters => {
     const f: ServerFilters = {};
     if (os.trim()) f.os = os.trim();
     if (q.trim()) f.q = q.trim();
     if (team) f.team = team;
+    if (pending) f.pending = true;
     return f;
   };
 
@@ -37,7 +39,7 @@ export function ServerSearchBar({ onSearch, state, onStateChange, actions }: Ser
     <div>
       <SearchBar
         onSearch={() => onSearch(build())}
-        onReset={() => { setOs(""); setQ(""); setTeam(""); onSearch({}); }}
+        onReset={() => { setOs(""); setQ(""); setTeam(""); setPending(false); onSearch({}); }}
       >
         <SearchSelect value={team} onChange={(e) => setTeam(e.target.value)} aria-label="팀" style={{ width: "130px" }}>
           <option value="">팀 전체</option>
@@ -49,6 +51,7 @@ export function ServerSearchBar({ onSearch, state, onStateChange, actions }: Ser
       </SearchBar>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px" }}>
         <div style={{ display: "flex", gap: "6px" }}>
+          <button type="button" onClick={() => { const v = !pending; setPending(v); const f = build(); if (v) f.pending = true; else delete f.pending; onSearch(f); }} title="에이전트가 자동 등록한 뒤 아직 승인 안 된 서버만" style={{ padding: "4px 12px", borderRadius: "999px", border: `1px solid ${pending ? theme.colors.warning : theme.colors.border}`, backgroundColor: pending ? theme.colors.warning : theme.colors.surface, color: pending ? "#fff" : theme.colors.text, fontSize: theme.fontSize.sm, fontFamily: theme.fontFamily, cursor: "pointer" }}>승인 대기</button>
           {CHIP_STATES.map((s) => {
             const on = state === s;
             return (

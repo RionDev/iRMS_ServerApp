@@ -73,6 +73,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   history_change: "장비 이력 변경",
   server_delete: "서버 삭제",
   auto_register: "자동 등록",
+  server_approve: "서버 승인",
   other: "기타",
 };
 
@@ -113,4 +114,25 @@ export function stateReasons(s: Server): string[] {
 export function serverTitle(s: { name?: string | null; hostname?: string | null; purpose?: string | null; ip: string }): string {
   const host = s.hostname && !/^localhost(\.localdomain)?$/i.test(s.hostname) ? s.hostname : null;
   return s.name?.trim() || host || s.purpose?.trim() || s.ip;
+}
+
+/** 에이전트 플랫폼 — 에이전트는 platform 을 안 보내므로 server_update.os 문자열로 판별. 비면 null (비교하지 않음) */
+export type AgentPlatform = "linux" | "windows" | "mac" | "esxi" | "hpux" | "aix";
+export const AGENT_PLATFORMS: AgentPlatform[] = ["linux", "windows", "mac", "esxi", "hpux", "aix"];
+export function agentPlatform(os: string | null | undefined): AgentPlatform | null {
+  if (!os || !os.trim()) return null;
+  const o = os.toLowerCase();
+  if (o.includes("vmware esxi")) return "esxi";
+  if (o.includes("windows")) return "windows";
+  if (o.includes("macos") || o.includes("mac os")) return "mac";
+  if (o.includes("hp-ux") || o.includes("hpux")) return "hpux";
+  if (o.includes("aix")) return "aix";
+  return "linux";
+}
+/** X.Y.Z 숫자 비교 (0.0.10 > 0.0.9). a<b 면 음수 */
+export function compareVersion(a: string, b: string): number {
+  const pa = a.trim().split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.trim().split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] ?? 0) - (pb[i] ?? 0); if (d !== 0) return d; }
+  return 0;
 }
