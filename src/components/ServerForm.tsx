@@ -252,7 +252,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
           <label style={labelStyle}>상태</label>
           <select style={selectStyle} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="2">활성</option>
-            <option value="3">비활성</option>
+            <option value="3">오프라인 (꺼 둔 장비)</option>
           </select>
         </div>
         {!server && (
