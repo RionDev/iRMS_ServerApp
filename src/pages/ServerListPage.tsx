@@ -18,7 +18,8 @@ import { ServerStats } from "../components/ServerStats";
 import { ServerTable } from "../components/ServerTable";
 import { SERVER_APP, ServerFeature } from "../features";
 import { useServerNavItems } from "../navigation";
-import { createServer, getServer, getServers, updateServer } from "../services/serverService";
+import { buildServersCsv, downloadCsv } from "../utils/csv";
+import { createServer, getServer, getServers, updateServer, getAllServers } from "../services/serverService";
 import { InstallGuideModal } from "../components/InstallGuide";
 import type { Server, ServerState, ServerWriteRequest } from "../types/server";
 
@@ -77,6 +78,16 @@ export function ServerListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
+  const [csvBusy, setCsvBusy] = useState(false);
+  const exportCsv = async () => {
+    setCsvBusy(true);
+    try {
+      const all = await getAllServers();
+      const d = new Date(); const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+      downloadCsv(buildServersCsv(all), `servers-${ymd}.csv`);
+    } finally { setCsvBusy(false); }
+  };
+
   const submitForm = async (data: ServerWriteRequest): Promise<Server | void> => {
     try {
       let result: Server;
@@ -106,6 +117,7 @@ export function ServerListPage() {
             <>
               <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>갱신 {lastSync.toLocaleTimeString()}</span>
               <Button variant="secondary" onClick={refresh} disabled={nav.loading}>새로고침</Button>
+              <Button variant="secondary" onClick={exportCsv} disabled={csvBusy} title="등록된 서버 전부를 CSV 로 (Excel 에서 바로 열림)">{csvBusy ? "CSV 만드는 중…" : "CSV"}</Button>
               {can(ServerFeature.MANAGE) && <Button onClick={() => { setEditing(null); setFormOpen(true); }}>서버 등록</Button>}
             </>
           }
