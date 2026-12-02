@@ -2,15 +2,15 @@ import { useThemeStore } from "@common/stores/themeStore";
 
 interface MeterProps {
   value: number | null | undefined;
-  /** 경고 임계 (기본 75 — BE CPU/MEM 과 동일) */
+  /** 경고 임계 (기본 90 — BE CPU/MEM/DISK 와 동일) */
   warn?: number;
-  /** 위험 임계 (기본 90) */
+  /** 위험 임계 (기본 95) */
   danger?: number;
   width?: number | string;
 }
 
 /** 목업 .meter: 트랙 + 채움 + 숫자. 값이 없으면 "-" */
-export function Meter({ value, warn = 75, danger = 90, width = 96 }: MeterProps) {
+export function Meter({ value, warn = 90, danger = 95, width = 96 }: MeterProps) {
   const { theme } = useThemeStore();
   if (value == null) return <span style={{ color: theme.colors.textMuted }}>-</span>;
   const v = Math.max(0, Math.min(100, value));
