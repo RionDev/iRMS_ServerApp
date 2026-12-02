@@ -39,10 +39,14 @@ export function parsePorts(raw: string | null | undefined): PortEntry[] {
     });
 }
 
+/** 정렬 키: 첫 포트 번호 (범위·여러 개면 가장 작은 수). 숫자 없으면 맨 뒤 */
+export const portSortKey = (port: string): number => { const m = port.match(/\d+/); return m ? parseInt(m[0], 10) : 1e9; };
+
 export function formatPorts(entries: PortEntry[]): string {
   return entries
     .map((e) => ({ purpose: e.purpose.trim().replace(/[,:]/g, " "), port: normalizePort(e.port) }))
     .filter((e) => e.purpose || e.port)
+    .sort((a, b) => portSortKey(a.port) - portSortKey(b.port) || a.purpose.localeCompare(b.purpose))   // 저장 시 포트 번호 순으로 (서버마다 순서가 달라지지 않게)
     .map((e) => (e.purpose && e.port ? `${e.purpose}:${e.port}` : e.purpose || e.port))
     .join(", ");
 }

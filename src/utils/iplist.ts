@@ -26,10 +26,14 @@ export function parseIpList(raw: string | null | undefined): IpEntry[] {
     });
 }
 
+/** 정렬 키: IPv4 는 숫자 순(10.x 가 192.x 앞), 그 외(URL·?)는 뒤에 글자 순 */
+export const ipSortKey = (a: string): string => { const m = a.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)/); return m ? "0" + m.slice(1).map((n) => n.padStart(3, "0")).join(".") : "1" + a.toLowerCase(); };
+
 export function formatIpList(entries: IpEntry[]): string {
   return entries
     .map((e) => ({ ip: e.ip.trim().replace(/[,|]/g, ""), note: e.note.trim().replace(/[,|]/g, " ") }))
     .filter((e) => e.ip)
+    .sort((a, b) => ipSortKey(a.ip).localeCompare(ipSortKey(b.ip)))   // 저장 시 주소 순으로
     .map((e) => (e.note ? `${e.ip} | ${e.note}` : e.ip))
     .join(", ");
 }
