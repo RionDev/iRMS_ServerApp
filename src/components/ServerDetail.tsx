@@ -21,6 +21,7 @@ import { parseIpList } from "../utils/iplist";
 import { Meter } from "./Meter";
 import { Sparkline } from "./Sparkline";
 import { StateBadge, stateColor } from "./StateBadge";
+import { HoverCard } from "./HoverCard";
 import { StorageTable } from "./StorageTable";
 
 interface ServerDetailProps {
