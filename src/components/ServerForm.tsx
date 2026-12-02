@@ -26,6 +26,10 @@ interface ServerFormProps {
  */
 /** 접속 방식 → 기본 포트. 포트 칸이 비었거나 이전 방식의 기본 포트 그대로일 때만 바꾼다 (직접 적은 포트는 유지) */
 const DEFAULT_PORT: Record<string, string> = { ssh: "22", ftp: "21", telnet: "23", http: "80", https: "443", rdp: "3389", vnc: "5900" };
+/** 설치 경로 여러 개는 한 칸에 ";" 로 이어 붙여 저장 — 폼에서는 칸을 나눠 보여 준다 */
+const splitPaths = (p?: string | null): string[] => { const a = (p ?? "").split(";").map((x) => x.trim()); return a.length ? a : [""]; };
+const joinPaths = (a: string[]) => a.join(";");
+
 const ACCESS_METHODS = ["SSH", "RDP", "VNC", "HTTP", "HTTPS", "Telnet", "FTP", "VMware", "VirtualBox"];   // VMware·VirtualBox = 가상 머신 콘솔 (포트 없음)
 const ACCESS_OPTIONS: ComboOption[] = ACCESS_METHODS.map((m) => ({ value: m, hint: DEFAULT_PORT[m.toLowerCase()] }));
 const defaultPort = (access: string) => DEFAULT_PORT[access.trim().toLowerCase()] ?? "";
@@ -129,7 +133,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
       allowed_ips: clr(formatIpList(allowedIps), server?.allowed_ips),
       outbound_ips: clr(formatIpList(outboundIps), server?.outbound_ips),
       installs: [
-        ...installs.filter((x) => x.name.trim()).map((x) => ({ kind: "install" as const, name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
+        ...installs.filter((x) => x.name.trim()).map((x) => ({ kind: "install" as const, name: x.name.trim(), path: joinPaths(splitPaths(x.path).map((q) => q.trim()).filter(Boolean)) || undefined, description: x.description?.trim() || undefined })),
         ...compilers.filter((x) => x.name.trim()).map((x) => ({ kind: "compiler" as const, name: x.name.trim(), description: x.description?.trim() || undefined })),
       ],
       accounts: accounts.filter((a) => a.access.trim()).map((a) => ({ access: a.access.trim(), port: a.port?.trim() || undefined, account: a.account?.trim() || undefined, password: a.password || undefined })),
@@ -279,9 +283,18 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
           <label style={labelStyle}>설치 항목 — 이름 | 경로 | 설명 (메모의 "설치된 ~" 대신)</label>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             {installs.map((x, i) => (
-              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1.4fr 20px", gap: "6px", alignItems: "center" }}>
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1.4fr 20px", gap: "6px", alignItems: "start" }}>
                 <input value={x.name} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, name: e.target.value } : y)))} placeholder="이름 (NpCSB, MySQL …)" maxLength={100} style={selectStyle} />
-                <input value={x.path ?? ""} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, path: e.target.value } : y)))} placeholder="경로 (/opt/irms, C:\INCA\argus)" maxLength={255} style={{ ...selectStyle, ...monoStyle }} />
+                {/* 경로는 한 이름에 여러 개 — 입력칸을 줄로 늘리고 저장은 ";" 로 이어 붙임 */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                  {splitPaths(x.path).map((pth, j, arr) => (
+                    <div key={j} style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+                      <input value={pth} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, path: joinPaths(arr.map((q, m) => (m === j ? e.target.value : q))) } : y)))} placeholder={j === 0 ? "경로 (/opt/irms, C:\\INCA\\argus)" : "경로"} maxLength={255} style={{ ...selectStyle, ...monoStyle, flex: 1 }} />
+                      {arr.length > 1 && <button type="button" onClick={() => setInstalls(installs.map((y, k) => (k === i ? { ...y, path: joinPaths(arr.filter((_, m) => m !== j)) } : y)))} title="경로 삭제" style={xBtn}>−</button>}
+                      {j === arr.length - 1 && <button type="button" onClick={() => setInstalls(installs.map((y, k) => (k === i ? { ...y, path: joinPaths([...arr, ""]) } : y)))} title="경로 추가" style={xBtn}>+</button>}
+                    </div>
+                  ))}
+                </div>
                 <input value={x.description ?? ""} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, description: e.target.value } : y)))} placeholder="설명 (버전·용도)" maxLength={255} style={selectStyle} />
                 <button type="button" onClick={() => setInstalls(installs.filter((_, k) => k !== i))} title="삭제" style={xBtn}>✕</button>
               </div>
