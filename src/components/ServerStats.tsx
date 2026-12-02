@@ -22,8 +22,8 @@ export function ServerStats({ reloadKey }: ServerStatsProps) {
     { label: "전체 서버", value: s?.total ?? null, color: theme.colors.primary },
     { label: "정상", value: s?.ok ?? null, color: theme.colors.success },
     { label: "경고 · 위험", value: s ? s.warning + s.danger : null, color: theme.colors.warning },
-    { label: "오프라인", value: s?.offline ?? null, color: theme.colors.danger },
-    { label: "미수신", value: s?.unreported ?? null, color: theme.colors.textMuted },
+    { label: "미수신", value: s?.unreported ?? null, color: theme.colors.danger },
+    { label: "오프라인 (꺼 둔 장비)", value: s?.offline ?? null, color: theme.colors.textMuted },
     { label: "승인 대기", value: s?.pending ?? null, color: theme.colors.warning },
   ];
 

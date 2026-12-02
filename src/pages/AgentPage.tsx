@@ -50,7 +50,7 @@ export function AgentPage() {
       key: "agent_version", label: "에이전트 버전",
       render: (s) => {
         if (s.state === "unreported") return <StateBadge server={s} />;
-        if (s.state === "offline") return <StateBadge state="offline" label="응답 없음" />;
+        if (s.state === "offline") return <StateBadge state="offline" label="꺼 둔 장비" />;
         if (!s.agent_version) return <StateBadge state="warning" label="구버전 (버전 미보고)" />;
         return needsUpdate(s)
           ? <span>{s.agent_version} <StateBadge state="warning" label="업데이트 필요" /></span>

@@ -9,7 +9,7 @@ export const STATE_LABEL: Record<ServerState, string> = {
   unreported: "미수신",
 };
 
-/** 상태 라벨. 미수신 = IP 는 등록됐지만 에이전트 보고가 한 번도 없음 */
+/** 상태 라벨. 미수신 = 에이전트 데이터가 안 옴(한 번도 없음 + 끊김), 오프라인 = 꺼 둔 장비로 표시한 서버 (2026-12-02) */
 export function unreportedLabel(s: Server): string {
   return STATE_LABEL[s.state];
 }

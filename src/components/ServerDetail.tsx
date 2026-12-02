@@ -133,14 +133,18 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
       </div>
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
         {s.status === 1 && can(ServerFeature.MANAGE) && <Button onClick={() => onEdit(s)} title="관리 팀을 정하고 저장하면 승인됩니다">승인</Button>}
-        {s.state === "unreported" && <Button onClick={() => setInstallOpen(true)}>에이전트 설치</Button>}
+        {s.state === "unreported" && !s.first_seen_at && <Button onClick={() => setInstallOpen(true)}>에이전트 설치</Button>}
         {can(ServerFeature.CREDENTIALS) && s.can_view_credentials && <Button variant="secondary" onClick={() => setCredOpen(true)}>접속 정보</Button>}
         {can(ServerFeature.MANAGE) && <Button variant="secondary" onClick={() => onEdit(s)}>정보 수정</Button>}
         {can(ServerFeature.MANAGE) && <Button variant="secondary" onClick={handleDelete} style={{ color: theme.colors.danger }}>삭제</Button>}
       </div>
 
       {s.state === "unreported" && (
-        <p style={{ margin: "0 0 12px", fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>에이전트(argus) 보고가 아직 없습니다. 서버가 꺼져 있거나 에이전트가 설치되지 않은 상태입니다. 설치 순서는 위 "에이전트 설치" 버튼.</p>
+        <p style={{ margin: "0 0 12px", fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>
+          {s.first_seen_at
+            ? `에이전트(argus) 보고가 끊겼습니다 — 마지막 수신 ${timeAgo(s.updated_at)}. 서버가 꺼졌거나 네트워크·에이전트가 멈춘 상태입니다. 일부러 꺼 둔 장비면 정보 수정에서 "오프라인" 으로 두세요.`
+            : '에이전트(argus) 보고가 아직 없습니다. 에이전트가 설치되지 않은 상태입니다. 설치 순서는 위 "에이전트 설치" 버튼.'}
+        </p>
       )}
       <InstallGuideModal isOpen={installOpen} onClose={() => setInstallOpen(false)} intro={<span><b style={mono}>{s.ip}</b> 에 에이전트(argus)를 설치하는 순서입니다. 설치 뒤 1~2분이면 상태가 올라옵니다.</span>} />
       {!s.purpose && !s.manager && (

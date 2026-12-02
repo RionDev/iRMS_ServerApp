@@ -304,7 +304,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
         ) : (!server || !server.first_seen_at) ? (
           <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: theme.fontSize.base, color: theme.colors.text, cursor: "pointer" }}>
             <input type="checkbox" checked={status === "3"} onChange={(e) => setStatus(e.target.checked ? "3" : "2")} />
-            오프라인 <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>— 에이전트 미설치·꺼진 장비. 체크하면 "미수신" 대신 "오프라인" 으로 표시</span>
+            오프라인 <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>— 일부러 꺼 둔 장비. 체크하면 "미수신" 대신 "오프라인" 으로 표시</span>
           </label>
         ) : (
           <div>
