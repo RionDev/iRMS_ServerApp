@@ -32,7 +32,7 @@ export function StorageTable({ hw, reported }: StorageTableProps) {
   const SPARE_WARN_PCT = 50;
   const bad = (d: ServerDisk) => d.health === "FAILED" ? "danger" : ((d.spare_used_pct ?? 0) >= SPARE_WARN_PCT || (d.pending_sectors ?? 0) > 0 || (d.wearout_pct ?? 0) >= 80) ? "warning" : null;
   const warnText = (on: boolean): React.CSSProperties => on ? { ...muted, color: theme.colors.warning, fontWeight: 600 } : muted;
-  const pctColor = (p: number | null) => p == null ? undefined : p >= 90 ? theme.colors.danger : p >= 80 ? theme.colors.warning : undefined;
+  const pctColor = (p: number | null) => p == null ? undefined : p >= 95 ? theme.colors.danger : p >= 90 ? theme.colors.warning : undefined;
   const bar = (p: number | null) => (
     <div style={{ height: "6px", width: "56px", marginLeft: "auto", marginTop: "3px", background: theme.colors.surfaceMuted, borderRadius: "3px", overflow: "hidden" }}>
       <i style={{ display: "block", height: "100%", width: `${Math.max(0, Math.min(100, p ?? 0))}%`, background: pctColor(p) ?? theme.colors.primary }} />
@@ -53,7 +53,7 @@ export function StorageTable({ hw, reported }: StorageTableProps) {
     const total = ms.reduce((a, m) => a + (m.total_gb ?? 0), 0);
     const used = ms.reduce((a, m) => a + (m.used_gb ?? 0), 0);
     const p = total > 0 ? Math.round((used / total) * 100) : (ms.length === 1 ? (ms[0].used_pct ?? null) : null);
-    const worst = ms.filter((m) => (m.used_pct ?? 0) >= 80).sort((a, b) => (b.used_pct ?? 0) - (a.used_pct ?? 0))[0];
+    const worst = ms.filter((m) => (m.used_pct ?? 0) >= 90).sort((a, b) => (b.used_pct ?? 0) - (a.used_pct ?? 0))[0];
     return (
       <span>
         <span style={{ color: pctColor(p) }}>{p == null ? "-" : `${p}%`}</span>{p != null && bar(p)}

@@ -88,19 +88,19 @@ export function sizeLabel(raw: string | null | undefined): string {
   return `${gb.toFixed(gb >= 100 ? 0 : 1)}GB`;
 }
 
-/** 상태가 경고·위험인 이유 — BE _state_expr 와 같은 규칙 (CPU 75/90, 메모리 90/95, 디스크 80/90, S.M.A.R.T, RAID, 시계 60초, 감시 서비스) */
+/** 상태가 경고·위험인 이유 — BE _state_expr 와 같은 규칙 (CPU 75/90, 메모리 90/95, 디스크 90/95, S.M.A.R.T, RAID, 시계 60초, 감시 서비스) */
 export function stateReasons(s: Server): string[] {
   const r: string[] = [];
   if (s.cpu_pct != null && s.cpu_pct >= 90) r.push(`CPU ${s.cpu_pct}% (위험 90 이상)`);
   else if (s.cpu_pct != null && s.cpu_pct >= 75) r.push(`CPU ${s.cpu_pct}% (경고 75 이상)`);
   if (s.mem_pct != null && s.mem_pct >= 95) r.push(`메모리 ${s.mem_pct}% (위험 95 이상)`);
   else if (s.mem_pct != null && s.mem_pct >= 90) r.push(`메모리 ${s.mem_pct}% (경고 90 이상)`);
-  if (s.disk_used_pct != null && s.disk_used_pct >= 90) r.push(`디스크 ${s.disk_used_pct}% (위험 90 이상)`);
-  else if (s.disk_used_pct != null && s.disk_used_pct >= 80) r.push(`디스크 ${s.disk_used_pct}% (경고 80 이상)`);
+  if (s.disk_used_pct != null && s.disk_used_pct >= 95) r.push(`디스크 ${s.disk_used_pct}% (위험 95 이상)`);
+  else if (s.disk_used_pct != null && s.disk_used_pct >= 90) r.push(`디스크 ${s.disk_used_pct}% (경고 90 이상)`);
   if (s.smart_health === "failed") r.push("디스크 S.M.A.R.T FAILED (위험)");
   else if (s.smart_health === "warn") r.push("디스크 S.M.A.R.T 경고 — 예비 섹터 사용률 50% 이상, 대기 섹터가 있거나 SSD 마모 80% 이상인 디스크가 있음 (아래 표에서 주황색 줄)");
-  if (s.mount_health === "danger") r.push("저장소 사용률 90% 이상인 마운트가 있음 (위험 — 아래 저장소 표에서 빨간 사용률)");
-  else if (s.mount_health === "warn") r.push("저장소 사용률 80% 이상인 마운트가 있음 (경고 — 아래 저장소 표에서 주황 사용률)");
+  if (s.mount_health === "danger") r.push("저장소 사용률 95% 이상인 마운트가 있음 (위험 — 아래 저장소 표에서 빨간 사용률)");
+  else if (s.mount_health === "warn") r.push("저장소 사용률 90% 이상인 마운트가 있음 (경고 — 아래 저장소 표에서 주황 사용률)");
   if (s.raid_health === "degraded" || s.raid_health === "failed") r.push(`RAID ${s.raid_health} (위험)`);
   else if (s.raid_health === "rebuilding") r.push("RAID 리빌드 중 (경고)");
   if (s.time_drift_sec != null && Math.abs(s.time_drift_sec) > 60) r.push(`서버 시계 ${driftLabel(s.time_drift_sec)} (경고, 60초 초과)`);

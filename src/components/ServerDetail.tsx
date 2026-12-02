@@ -207,7 +207,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
       ])}
 
       {secTitle("현재 자원")}
-      {[["CPU", s.cpu_pct, 75, 90], ["메모리", s.mem_pct, 90, 95], ["디스크", s.disk_used_pct, 80, 90]].map(([k, v, w, d]) => (
+      {[["CPU", s.cpu_pct, 75, 90], ["메모리", s.mem_pct, 90, 95], ["디스크", s.disk_used_pct, 90, 95]].map(([k, v, w, d]) => (
         <div key={k as string} style={{ display: "grid", gridTemplateColumns: "60px 1fr", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
           <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.base }}>{k as string}</span>
           <Meter value={s.online || k === "디스크" ? (v as number | null) : null} warn={w as number} danger={d as number} width="100%" />

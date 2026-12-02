@@ -53,7 +53,7 @@ export function ServerTable({ servers, onSelect }: ServerTableProps) {
       { key: "os", label: "OS", render: (s) => s.os ?? <span style={muted}>-</span> },
       { key: "cpu_pct", label: "CPU", render: (s) => s.online ? <Meter value={s.cpu_pct} /> : <span style={muted}>-</span> },
       { key: "mem_pct", label: "메모리", render: (s) => s.online ? <Meter value={s.mem_pct} warn={90} danger={95} /> : <span style={muted}>-</span> },
-      { key: "disk_used_pct", label: "디스크", render: (s) => <Meter value={s.disk_used_pct} warn={80} danger={90} /> },
+      { key: "disk_used_pct", label: "디스크", render: (s) => <Meter value={s.disk_used_pct} warn={90} danger={95} /> },
       { key: "updated_at", label: "마지막 수신", render: (s) => <span style={muted}>{s.first_seen_at ? timeAgo(s.updated_at) : "-"}</span> },
     ],
     [theme],
