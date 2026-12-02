@@ -43,6 +43,8 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   const [teams, setTeams] = useState<string>("");   // "" 없음, "1" Engine, "2" Analyst
   const [os, setOs] = useState("");
   const [osOptions, setOsOptions] = useState<ComboOption[]>([]);
+  const [allowedOpts, setAllowedOpts] = useState<{ ip: ComboOption[]; note: ComboOption[] }>({ ip: [], note: [] });
+  const [outboundOpts, setOutboundOpts] = useState<{ ip: ComboOption[]; note: ComboOption[] }>({ ip: [], note: [] });
   const [location, setLocation] = useState("");
   const [accounts, setAccounts] = useState<ServerAccountInput[]>([]);
   const [installs, setInstalls] = useState<ServerInstallInput[]>([]);
@@ -88,6 +90,14 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
         setPurposeOptions([...new Set(all.flatMap((x) => (x.purpose ?? "").split(",").map((t) => t.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v })));
         setManagerOptions(distinct((x) => x.manager));
         setOsOptions(distinct((x) => x.os));
+        // 접근 허용 IP · 허용된 외부 IP 도 다른 서버에 적힌 값을 선택지로 (주소 옆에 설명 힌트, 설명도 따로)
+        const ipOpts = (pick: (x: Server) => string | null) => {
+          const entries = all.flatMap((x) => parseIpList(pick(x)));
+          const byIp = new Map<string, string>(); const notes = new Set<string>();
+          for (const e of entries) { if (e.ip && !byIp.has(e.ip)) byIp.set(e.ip, e.note); if (e.note) notes.add(e.note); }
+          return { ip: [...byIp.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([v, h]) => ({ value: v, hint: h || undefined })), note: [...notes].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v })) };
+        };
+        setAllowedOpts(ipOpts((x) => x.allowed_ips)); setOutboundOpts(ipOpts((x) => x.outbound_ips));
       })
       .catch(() => { setLocationOptions([]); setPurposeOptions([]); setManagerOptions([]); });
     if (server) getServerHistory(server.idx, 100).then((p) => setHistory(p.items.map((h: ServerHistory) => ({ idx: h.idx, happened_at: h.happened_at, content: h.content, orig: { happened_at: h.happened_at, content: h.content } })))).catch(() => {});
@@ -155,15 +165,15 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   const xBtn: React.CSSProperties = { border: "none", background: "none", color: theme.colors.textMuted, cursor: "pointer", fontSize: theme.fontSize.base };
   const addBtn: React.CSSProperties = { alignSelf: "flex-start", border: `1px dashed ${theme.colors.border}`, background: "none", color: theme.colors.textMuted, borderRadius: theme.radius.sm, padding: "4px 10px", cursor: "pointer", fontFamily: theme.fontFamily, fontSize: theme.fontSize.sm };
   /** "IP | 설명" 줄 편집기 (접근 허용 IP · 허용된 외부 IP 공용) */
-  const ipRows = (label: string, rows: IpEntry[], setRows: (r: IpEntry[]) => void, phIp: string, phNote: string) => (
+  const ipRows = (label: string, rows: IpEntry[], setRows: (r: IpEntry[]) => void, phIp: string, phNote: string, opts: { ip: ComboOption[]; note: ComboOption[] } = { ip: [], note: [] }) => (
     <div>
       <label style={labelStyle}>{label}</label>
       <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
         {rows.map((r, i) => (
           <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 12px 1fr 20px", gap: "6px", alignItems: "center" }}>
-            <input value={r.ip} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, ip: e.target.value } : x)))} placeholder={phIp} style={{ ...selectStyle, ...monoStyle }} />
+            <ComboInput value={r.ip} options={opts.ip} onChange={(v) => { const hit = opts.ip.find((o) => o.value === v); setRows(rows.map((x, k) => (k === i ? { ...x, ip: v, note: x.note || (hit?.hint ?? "") } : x))); }} placeholder={phIp} style={{ ...selectStyle, ...monoStyle }} />
             <span style={{ color: theme.colors.textMuted, textAlign: "center" }}>|</span>
-            <input value={r.note} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, note: e.target.value } : x)))} placeholder={phNote} style={selectStyle} />
+            <ComboInput value={r.note} options={opts.note} onChange={(v) => setRows(rows.map((x, k) => (k === i ? { ...x, note: v } : x)))} placeholder={phNote} style={selectStyle} />
             <button type="button" onClick={() => setRows(rows.filter((_, k) => k !== i))} title="삭제" style={xBtn}>✕</button>
           </div>
         ))}
@@ -249,8 +259,8 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
             <button type="button" onClick={() => setPorts([...ports, { purpose: "", port: "" }])} style={{ alignSelf: "flex-start", border: `1px dashed ${theme.colors.border}`, background: "none", color: theme.colors.textMuted, borderRadius: theme.radius.sm, padding: "4px 10px", cursor: "pointer", fontFamily: theme.fontFamily, fontSize: theme.fontSize.sm }}>+ 포트 추가</button>
           </div>
         </div>
-        {ipRows("접근 허용 IP (이 서버로 들어올 수 있는 IP) — IP | 설명", allowedIps, setAllowedIps, "192.168.100.0/24", "사내망")}
-        {ipRows("허용된 외부 IP (이 서버가 나가는 외부 IP) — IP | 설명", outboundIps, setOutboundIps, "1.2.3.4", "업데이트 서버")}
+        {ipRows("접근 허용 IP (이 서버로 들어올 수 있는 IP) — IP | 설명", allowedIps, setAllowedIps, "192.168.100.0/24", "사내망", allowedOpts)}
+        {ipRows("허용된 외부 IP (이 서버가 나가는 외부 IP) — IP | 설명", outboundIps, setOutboundIps, "1.2.3.4", "업데이트 서버", outboundOpts)}
         <div>
           <label style={labelStyle}>장비 이력 — 날짜 | 내용 (작성자는 저장 시 로그인 이름)</label>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
