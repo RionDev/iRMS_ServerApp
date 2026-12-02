@@ -51,14 +51,14 @@ export function ServerSearchBar({ onSearch, state, onStateChange, actions }: Ser
       </SearchBar>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px" }}>
         <div style={{ display: "flex", gap: "6px" }}>
-          <button type="button" onClick={() => { const v = !pending; setPending(v); const f = build(); if (v) f.pending = true; else delete f.pending; onSearch(f); }} title="에이전트가 자동 등록한 뒤 아직 승인 안 된 서버만" style={{ padding: "4px 12px", borderRadius: "999px", border: `1px solid ${pending ? theme.colors.warning : theme.colors.border}`, backgroundColor: pending ? theme.colors.warning : theme.colors.surface, color: pending ? "#fff" : theme.colors.text, fontSize: theme.fontSize.sm, fontFamily: theme.fontFamily, cursor: "pointer" }}>승인 대기</button>
+          <button type="button" onClick={() => { const v = !pending; setPending(v); const f = build(); if (v) f.pending = true; else delete f.pending; onSearch(f); if (v && state) onStateChange(""); }} title="에이전트가 자동 등록한 뒤 아직 승인 안 된 서버만" style={{ padding: "4px 12px", borderRadius: "999px", border: `1px solid ${pending ? theme.colors.warning : theme.colors.border}`, backgroundColor: pending ? theme.colors.warning : theme.colors.surface, color: pending ? "#fff" : theme.colors.text, fontSize: theme.fontSize.sm, fontFamily: theme.fontFamily, cursor: "pointer" }}>승인 대기</button>
           {CHIP_STATES.map((s) => {
-            const on = state === s;
+            const on = !pending && state === s;   // 승인 대기가 켜져 있으면 상태 칩은 모두 꺼진 것으로
             return (
               <button
                 key={s || "all"}
                 type="button"
-                onClick={() => onStateChange(s)}
+                onClick={() => { if (pending) { setPending(false); const f = build(); delete f.pending; onSearch(f); } onStateChange(s); }}
                 style={{
                   padding: "4px 12px",
                   borderRadius: "999px",
