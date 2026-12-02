@@ -282,12 +282,12 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
         {cred ? (
           cred.length === 0 ? <p style={{ margin: 0, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>등록된 계정이 없습니다. "정보 수정"에서 접속 계정을 추가하세요.</p> : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: theme.fontSize.base }}>
-              <thead><tr>{["방법", "포트", "계정", "비밀번호"].map((h) => <th key={h} style={{ textAlign: "left", padding: "4px 8px", fontSize: theme.fontSize.sm, color: theme.colors.textMuted, borderBottom: `1px solid ${theme.colors.border}` }}>{h}</th>)}</tr></thead>
+              <thead><tr>{["방법", "포트", "계정", "비밀번호"].map((h) => <th key={h} style={{ textAlign: "left", padding: "4px 8px", fontSize: theme.fontSize.sm, color: theme.colors.textMuted, borderBottom: `1px solid ${theme.colors.border}` }}>{h}{h === "계정" && <HoverCard content={<span>AD 계정인 경우 <b style={mono}>[ID]@ad.inca</b> 로 접속하세요</span>}><span aria-label="도움말" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "15px", height: "15px", marginLeft: "6px", borderRadius: "50%", border: `1px solid ${theme.colors.textMuted}`, color: theme.colors.textMuted, fontSize: "10px", fontWeight: 700, cursor: "help", verticalAlign: "middle" }}>?</span></HoverCard>}</th>)}</tr></thead>
               <tbody>{cred.map((c, i) => (
                 <tr key={i}>
                   <td style={{ padding: "6px 8px" }}>{c.access}</td>
                   <td style={{ padding: "6px 8px", ...mono }}>{c.port ?? "-"}</td>
-                  <td style={{ padding: "6px 8px", ...mono }}>{/^\[ad 계정명?\]@ad\.inca$/i.test(c.account ?? "") ? <span>id@ad.inca <span style={{ color: theme.colors.textMuted, fontFamily: theme.fontFamily }}>(본인 AD 계정)</span></span> : (c.account ?? "-")}</td>
+                  <td style={{ padding: "6px 8px", ...mono }}>{c.account ?? "-"}</td>
                   <td style={{ padding: "6px 8px", ...mono }}>{c.password ?? "-"}{c.password && <button type="button" title="복사" onClick={() => { navigator.clipboard.writeText(c.password ?? "").catch(() => {}); }} style={{ marginLeft: "6px", border: "none", background: "none", color: theme.colors.textMuted, cursor: "pointer" }}>⧉</button>}</td>
                 </tr>
               ))}</tbody>
