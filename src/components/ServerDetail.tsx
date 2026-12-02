@@ -216,15 +216,37 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
       {secTitle("CPU 최근 30분", s.hw_generation > 1 ? <span style={{ fontWeight: 400 }}>현재 장비만 · 교체 전 이력은 DB 보관</span> : undefined)}
       <Sparkline values={metrics.map((p) => p.cpu_pct)} />
 
-      {secTitle(s.os?.startsWith("VMware") ? "VM" : "감시 서비스", s.service_list.length > 0 ? <span style={{ fontWeight: 400 }}>{s.service_list.length}개{s.services_stopped > 0 ? ` · 중지 ${s.services_stopped}` : ""}</span> : undefined)}
-      {s.service_list.length === 0 ? (
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>{s.first_seen_at ? "지정된 감시 서비스 없음 — 서버 config.env 의 SERVICES 에 이름[:포트] 를 적으면 여기 표시된다" : "-"}</p>
-      ) : s.service_list.map((v) => (
-        <div key={v.name} style={rowLine}>
-          <span><span style={mono}>{v.name}</span>{v.desc ? <span style={{ color: theme.colors.textMuted, marginLeft: "8px" }}>— {v.desc}</span> : null}</span>
-          <StateBadge state={s.online ? (v.state === "running" ? "ok" : v.state === "off" ? "offline" : "danger") : "unreported"} label={!s.online ? "알 수 없음" : v.state === "running" ? "실행 중" : v.state === "off" ? "꺼짐" : "중지"} />
-        </div>
-      ))}
+      {(() => {
+        // ESXi 는 목록 전부가 VM. 그 외(VirtualBox 호스트 등)는 desc 가 "… VM" 인 항목만 VM 으로 떼어 따로 보인다
+        const isEsxi = !!s.os?.startsWith("VMware");
+        const isVm = (v: { desc?: string | null }) => isEsxi || /\bvm$/i.test((v.desc ?? "").trim());
+        const vms = s.service_list.filter(isVm);
+        const svcs = s.service_list.filter((v) => !isVm(v));
+        const row = (v: { name: string; state: string; desc?: string | null }, showDesc: boolean) => (
+          <div key={v.name} style={rowLine}>
+            <span><span style={mono}>{v.name}</span>{showDesc && v.desc ? <span style={{ color: theme.colors.textMuted, marginLeft: "8px" }}>— {v.desc}</span> : null}</span>
+            <StateBadge state={s.online ? (v.state === "running" ? "ok" : v.state === "off" ? "offline" : "danger") : "unreported"} label={!s.online ? "알 수 없음" : v.state === "running" ? "실행 중" : v.state === "off" ? "꺼짐" : "중지"} />
+          </div>
+        );
+        return (
+          <>
+            {!isEsxi && (
+              <>
+                {secTitle("감시 서비스", svcs.length > 0 ? <span style={{ fontWeight: 400 }}>{svcs.length}개{s.services_stopped > 0 ? ` · 중지 ${s.services_stopped}` : ""}</span> : undefined)}
+                {svcs.length === 0 ? (
+                  <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>{s.first_seen_at ? "지정된 감시 서비스 없음 — 서버 config.env 의 SERVICES 에 이름[:포트] 를 적으면 여기 표시된다" : "-"}</p>
+                ) : svcs.map((v) => row(v, true))}
+              </>
+            )}
+            {(isEsxi || vms.length > 0) && (
+              <>
+                {secTitle("VM", vms.length > 0 ? <span style={{ fontWeight: 400 }}>{vms.length}개 · 실행 {vms.filter((v) => v.state === "running").length}</span> : undefined)}
+                {vms.length === 0 ? <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>-</p> : vms.map((v) => row(v, false))}
+              </>
+            )}
+          </>
+        );
+      })()}
 
       {secTitle("저장소", hw ? <span style={{ fontWeight: 400 }}>한 줄 = 디스크 한 개 · 로컬 {hw.disks.length || hw.mounts.filter((m) => m.device).length} · 원격 {hw.mounts.filter((m) => !m.device).length}{hw.mounts[0] ? ` · ${timeAgo(hw.mounts[0].updated_at)}` : ""}</span> : undefined)}
       <StorageTable hw={hw} reported={!!s.first_seen_at} />
