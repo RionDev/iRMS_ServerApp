@@ -94,7 +94,8 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
         const ipOpts = (pick: (x: Server) => string | null) => {
           const entries = all.flatMap((x) => parseIpList(pick(x)));
           const byIp = new Map<string, string>(); const notes = new Set<string>();
-          for (const e of entries) { if (e.ip && !byIp.has(e.ip)) byIp.set(e.ip, e.note); if (e.note) notes.add(e.note); }
+          const nameOf = new Map(all.map((x) => [x.ip, serverTitle(x)]));   // 등록된 서버 IP 는 설명 = 그 서버 이름
+          for (const e of entries) { if (!e.ip) continue; const n = nameOf.get(e.ip) ?? e.note; if (!byIp.has(e.ip) || nameOf.has(e.ip)) byIp.set(e.ip, n); if (n) notes.add(n); }
           return { ip: [...byIp.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([v, h]) => ({ value: v, hint: h || undefined })), note: [...notes].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v })) };
         };
         setAllowedOpts(ipOpts((x) => x.allowed_ips)); setOutboundOpts(ipOpts((x) => x.outbound_ips));
