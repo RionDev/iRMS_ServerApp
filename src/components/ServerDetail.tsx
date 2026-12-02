@@ -170,9 +170,20 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
           </span>
         ) : null],
         ["설치 위치", s.location],
-        ["설치 항목", (s.installs ?? []).length > 0 ? (
+        ["컴파일러", (s.installs ?? []).some((x) => x.kind === "compiler") ? (
           <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
-            {s.installs.map((x) => (
+            {s.installs.filter((x) => x.kind === "compiler").map((x) => (
+              <tr key={x.idx}>
+                <td style={{ padding: "1px 10px 1px 0", fontWeight: 500 }}>{x.name}</td>
+                <td style={{ padding: "1px 10px 1px 0", ...mono }}>{x.description ?? ""}</td>
+                <td style={{ padding: "1px 0", ...mono, color: theme.colors.textMuted }}>{x.path ?? ""}</td>
+              </tr>
+            ))}
+          </tbody></table>
+        ) : null],
+        ["설치 항목", (s.installs ?? []).some((x) => x.kind !== "compiler") ? (
+          <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
+            {s.installs.filter((x) => x.kind !== "compiler").map((x) => (
               <tr key={x.idx}>
                 <td style={{ padding: "1px 10px 1px 0", fontWeight: 500 }}>{x.name}</td>
                 <td style={{ padding: "1px 10px 1px 0", ...mono, color: theme.colors.textMuted }}>{x.path ?? ""}</td>

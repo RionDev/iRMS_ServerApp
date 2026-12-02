@@ -134,12 +134,15 @@ export interface ServerHardware {
 
 export interface ServerInstall {
   idx: number;
+  /** install(설치 항목) / compiler(컴파일러) */
+  kind: "install" | "compiler";
   name: string;
   path: string | null;
   description: string | null;
 }
 
 export interface ServerInstallInput {
+  kind?: "install" | "compiler";
   name: string;
   path?: string;
   description?: string;

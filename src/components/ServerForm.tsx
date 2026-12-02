@@ -46,6 +46,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   const [location, setLocation] = useState("");
   const [accounts, setAccounts] = useState<ServerAccountInput[]>([]);
   const [installs, setInstalls] = useState<ServerInstallInput[]>([]);
+  const [compilers, setCompilers] = useState<ServerInstallInput[]>([]);   // kind=compiler — 용도가 Build·Develop 일 때만 보임
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState("2");
   const [saving, setSaving] = useState(false);
@@ -70,7 +71,8 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
     setTeams(server?.teams != null ? String(server.teams) : "");
     setOs(server?.os ?? "");
     setLocation(server?.location ?? "");
-    setInstalls((server?.installs ?? []).map((x) => ({ name: x.name, path: x.path ?? "", description: x.description ?? "" })));
+    setInstalls((server?.installs ?? []).filter((x) => x.kind !== "compiler").map((x) => ({ name: x.name, path: x.path ?? "", description: x.description ?? "" })));
+    setCompilers((server?.installs ?? []).filter((x) => x.kind === "compiler").map((x) => ({ kind: "compiler", name: x.name, path: x.path ?? "", description: x.description ?? "" })));
     setAccounts((server?.accounts ?? []).map((a) => ({ access: a.access, port: a.port ?? "", account: a.account ?? "", password: "", has_password: a.has_password })));
     setDescription(server?.description ?? "");
     setStatus(String(server?.status ?? 2));
@@ -115,7 +117,10 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
       ports: clr(formatPorts(syncPortsFromAccounts(accounts, ports)), server?.ports),
       allowed_ips: clr(formatIpList(allowedIps), server?.allowed_ips),
       outbound_ips: clr(formatIpList(outboundIps), server?.outbound_ips),
-      installs: installs.filter((x) => x.name.trim()).map((x) => ({ name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
+      installs: [
+        ...installs.filter((x) => x.name.trim()).map((x) => ({ kind: "install" as const, name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
+        ...compilers.filter((x) => x.name.trim()).map((x) => ({ kind: "compiler" as const, name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
+      ],
       accounts: accounts.filter((a) => a.access.trim()).map((a) => ({ access: a.access.trim(), port: a.port?.trim() || undefined, account: a.account?.trim() || undefined, password: a.password || undefined })),
       name: clr(name.trim(), server?.name),
       teams: teams ? Number(teams) : (server?.teams != null ? null : undefined),
@@ -273,6 +278,22 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
             <button type="button" onClick={() => setInstalls([...installs, { name: "", path: "", description: "" }])} style={addBtn}>+ 설치 항목 추가</button>
           </div>
         </div>
+        {(/build|develop|개발|빌드/i.test(purposes.join(",")) || compilers.length > 0) && (
+          <div>
+            <label style={labelStyle}>컴파일러 — 이름 | 버전 | 경로 (Build·Develop 서버)</label>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              {compilers.map((x, i) => (
+                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.4fr 20px", gap: "6px", alignItems: "center" }}>
+                  <input value={x.name} onChange={(e) => setCompilers(compilers.map((y, k) => (k === i ? { ...y, name: e.target.value } : y)))} placeholder="이름 (gcc, MSVC, clang …)" maxLength={100} style={selectStyle} />
+                  <input value={x.description ?? ""} onChange={(e) => setCompilers(compilers.map((y, k) => (k === i ? { ...y, description: e.target.value } : y)))} placeholder="버전 (4.8.5, 2010 …)" maxLength={255} style={{ ...selectStyle, ...monoStyle }} />
+                  <input value={x.path ?? ""} onChange={(e) => setCompilers(compilers.map((y, k) => (k === i ? { ...y, path: e.target.value } : y)))} placeholder="경로 (/usr/bin/gcc, C:\\Program Files\\…)" maxLength={255} style={{ ...selectStyle, ...monoStyle }} />
+                  <button type="button" onClick={() => setCompilers(compilers.filter((_, k) => k !== i))} title="삭제" style={xBtn}>✕</button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setCompilers([...compilers, { kind: "compiler", name: "", path: "", description: "" }])} style={addBtn}>+ 컴파일러 추가</button>
+            </div>
+          </div>
+        )}
         <div>
           <label style={labelStyle}>메모</label>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="엑셀의 etc 란. 자유 메모" style={{ ...selectStyle, resize: "vertical" }} />
