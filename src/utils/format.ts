@@ -88,13 +88,13 @@ export function sizeLabel(raw: string | null | undefined): string {
   return `${gb.toFixed(gb >= 100 ? 0 : 1)}GB`;
 }
 
-/** 상태가 경고·위험인 이유 — BE _state_expr 와 같은 규칙 (CPU·메모리 75/90, 디스크 80/90, S.M.A.R.T, RAID, 시계 60초, 감시 서비스) */
+/** 상태가 경고·위험인 이유 — BE _state_expr 와 같은 규칙 (CPU 75/90, 메모리 90/95, 디스크 80/90, S.M.A.R.T, RAID, 시계 60초, 감시 서비스) */
 export function stateReasons(s: Server): string[] {
   const r: string[] = [];
   if (s.cpu_pct != null && s.cpu_pct >= 90) r.push(`CPU ${s.cpu_pct}% (위험 90 이상)`);
   else if (s.cpu_pct != null && s.cpu_pct >= 75) r.push(`CPU ${s.cpu_pct}% (경고 75 이상)`);
-  if (s.mem_pct != null && s.mem_pct >= 90) r.push(`메모리 ${s.mem_pct}% (위험 90 이상)`);
-  else if (s.mem_pct != null && s.mem_pct >= 75) r.push(`메모리 ${s.mem_pct}% (경고 75 이상)`);
+  if (s.mem_pct != null && s.mem_pct >= 95) r.push(`메모리 ${s.mem_pct}% (위험 95 이상)`);
+  else if (s.mem_pct != null && s.mem_pct >= 90) r.push(`메모리 ${s.mem_pct}% (경고 90 이상)`);
   if (s.disk_used_pct != null && s.disk_used_pct >= 90) r.push(`디스크 ${s.disk_used_pct}% (위험 90 이상)`);
   else if (s.disk_used_pct != null && s.disk_used_pct >= 80) r.push(`디스크 ${s.disk_used_pct}% (경고 80 이상)`);
   if (s.smart_health === "failed") r.push("디스크 S.M.A.R.T FAILED (위험)");

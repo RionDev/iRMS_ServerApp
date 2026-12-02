@@ -3,7 +3,7 @@ import { Modal } from "@common/components/Modal";
 import { Input } from "@common/components/Input";
 import { useFeatures } from "@common/hooks/useFeatures";
 import { useThemeStore } from "@common/stores/themeStore";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SERVER_APP, ServerFeature } from "../features";
 import {
   deleteServer,
@@ -53,9 +53,10 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
   const [credBusy, setCredBusy] = useState(false);
   const [credError, setCredError] = useState<string | null>(null);
 
+  const prevIdx = useRef<number | null>(null);
   useEffect(() => {
     let mounted = true;
-    setMetrics([]); setHw(null); setEvents([]); setCred(null); setHistory([]);
+    if (prevIdx.current !== s.idx) { setMetrics([]); setHw(null); setEvents([]); setCred(null); setHistory([]); prevIdx.current = s.idx; }   // 다른 서버로 바뀔 때만 비운다 — 같은 서버 새로고침은 기존 값 유지 (깜빡임 없음)
     getServerHistory(s.idx, 20).then((p) => mounted && setHistory(p.items)).catch(() => {});
     getServerMetrics(s.idx, 30).then((p) => mounted && setMetrics(p)).catch(() => {});
     getServerHardware(s.idx).then((h) => mounted && setHw(h)).catch(() => {});
@@ -206,7 +207,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
       ])}
 
       {secTitle("현재 자원")}
-      {[["CPU", s.cpu_pct, 75, 90], ["메모리", s.mem_pct, 75, 90], ["디스크", s.disk_used_pct, 80, 90]].map(([k, v, w, d]) => (
+      {[["CPU", s.cpu_pct, 75, 90], ["메모리", s.mem_pct, 90, 95], ["디스크", s.disk_used_pct, 80, 90]].map(([k, v, w, d]) => (
         <div key={k as string} style={{ display: "grid", gridTemplateColumns: "60px 1fr", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
           <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.base }}>{k as string}</span>
           <Meter value={s.online || k === "디스크" ? (v as number | null) : null} warn={w as number} danger={d as number} width="100%" />
