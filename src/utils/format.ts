@@ -70,6 +70,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   server_create: "서버 등록",
   server_update: "서버 수정",
   accounts_change: "접속 계정 변경",
+  installs_change: "설치 항목 변경",
   history_change: "장비 이력 변경",
   server_delete: "서버 삭제",
   auto_register: "자동 등록",

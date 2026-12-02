@@ -170,6 +170,17 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
           </span>
         ) : null],
         ["설치 위치", s.location],
+        ["설치 항목", (s.installs ?? []).length > 0 ? (
+          <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
+            {s.installs.map((x) => (
+              <tr key={x.idx}>
+                <td style={{ padding: "1px 10px 1px 0", fontWeight: 500 }}>{x.name}</td>
+                <td style={{ padding: "1px 10px 1px 0", ...mono, color: theme.colors.textMuted }}>{x.path ?? ""}</td>
+                <td style={{ padding: "1px 0", color: theme.colors.textMuted }}>{x.description ?? ""}</td>
+              </tr>
+            ))}
+          </tbody></table>
+        ) : null],
         ["사용 포트", s.ports ? (
           <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
             {parsePorts(s.ports).map((p, i) => (

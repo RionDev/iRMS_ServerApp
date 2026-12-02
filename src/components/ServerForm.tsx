@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { formatPorts, normalizePort, parsePorts, portForPurpose, purposeForPort, type PortEntry } from "../utils/ports";
 import { serverTitle } from "../utils/format";
 import { formatIpList, parseIpList, type IpEntry } from "../utils/iplist";
-import type { ServerAccountInput, ServerHistory } from "../types/server";
+import type { ServerAccountInput, ServerHistory, ServerInstallInput } from "../types/server";
 import { addServerHistory, deleteServerHistory, getAllServers, getServerHistory, updateServerHistory } from "../services/serverService";
 import type { Server, ServerWriteRequest } from "../types/server";
 
@@ -26,7 +26,7 @@ interface ServerFormProps {
  */
 /** 접속 방식 → 기본 포트. 포트 칸이 비었거나 이전 방식의 기본 포트 그대로일 때만 바꾼다 (직접 적은 포트는 유지) */
 const DEFAULT_PORT: Record<string, string> = { ssh: "22", ftp: "21", telnet: "23", http: "80", https: "443", rdp: "3389", vnc: "5900" };
-const ACCESS_METHODS = ["SSH", "RDP", "VNC", "HTTP", "HTTPS", "Telnet", "FTP"];
+const ACCESS_METHODS = ["SSH", "RDP", "VNC", "HTTP", "HTTPS", "Telnet", "FTP", "VMware", "VirtualBox"];   // VMware·VirtualBox = 가상 머신 콘솔 (포트 없음)
 const ACCESS_OPTIONS: ComboOption[] = ACCESS_METHODS.map((m) => ({ value: m, hint: DEFAULT_PORT[m.toLowerCase()] }));
 const defaultPort = (access: string) => DEFAULT_PORT[access.trim().toLowerCase()] ?? "";
 const SERVER_ROOM = "Server Room";
@@ -45,6 +45,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   const [osOptions, setOsOptions] = useState<ComboOption[]>([]);
   const [location, setLocation] = useState("");
   const [accounts, setAccounts] = useState<ServerAccountInput[]>([]);
+  const [installs, setInstalls] = useState<ServerInstallInput[]>([]);
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState("2");
   const [saving, setSaving] = useState(false);
@@ -69,6 +70,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
     setTeams(server?.teams != null ? String(server.teams) : "");
     setOs(server?.os ?? "");
     setLocation(server?.location ?? "");
+    setInstalls((server?.installs ?? []).map((x) => ({ name: x.name, path: x.path ?? "", description: x.description ?? "" })));
     setAccounts((server?.accounts ?? []).map((a) => ({ access: a.access, port: a.port ?? "", account: a.account ?? "", password: "", has_password: a.has_password })));
     setDescription(server?.description ?? "");
     setStatus(String(server?.status ?? 2));
@@ -113,6 +115,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
       ports: clr(formatPorts(syncPortsFromAccounts(accounts, ports)), server?.ports),
       allowed_ips: clr(formatIpList(allowedIps), server?.allowed_ips),
       outbound_ips: clr(formatIpList(outboundIps), server?.outbound_ips),
+      installs: installs.filter((x) => x.name.trim()).map((x) => ({ name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
       accounts: accounts.filter((a) => a.access.trim()).map((a) => ({ access: a.access.trim(), port: a.port?.trim() || undefined, account: a.account?.trim() || undefined, password: a.password || undefined })),
       name: clr(name.trim(), server?.name),
       teams: teams ? Number(teams) : (server?.teams != null ? null : undefined),
@@ -254,6 +257,20 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
               </div>
             ))}
             <button type="button" onClick={() => setHistory([...history, { happened_at: new Date().toISOString().slice(0, 10), content: "" }])} style={addBtn}>+ 이력 추가</button>
+          </div>
+        </div>
+        <div>
+          <label style={labelStyle}>설치 항목 — 이름 | 경로 | 설명 (메모의 "설치된 ~" 대신)</label>
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+            {installs.map((x, i) => (
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1.4fr 20px", gap: "6px", alignItems: "center" }}>
+                <input value={x.name} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, name: e.target.value } : y)))} placeholder="이름 (NpCSB, MySQL …)" maxLength={100} style={selectStyle} />
+                <input value={x.path ?? ""} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, path: e.target.value } : y)))} placeholder="경로 (/opt/irms, C:\INCA\argus)" maxLength={255} style={{ ...selectStyle, ...monoStyle }} />
+                <input value={x.description ?? ""} onChange={(e) => setInstalls(installs.map((y, k) => (k === i ? { ...y, description: e.target.value } : y)))} placeholder="설명 (버전·용도)" maxLength={255} style={selectStyle} />
+                <button type="button" onClick={() => setInstalls(installs.filter((_, k) => k !== i))} title="삭제" style={xBtn}>✕</button>
+              </div>
+            ))}
+            <button type="button" onClick={() => setInstalls([...installs, { name: "", path: "", description: "" }])} style={addBtn}>+ 설치 항목 추가</button>
           </div>
         </div>
         <div>

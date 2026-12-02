@@ -19,6 +19,8 @@ export interface Server {
   description: string | null;
   /** 접속 계정 (비밀번호 제외) — 수정 폼 채우기·상세 표시용 */
   accounts: ServerAccount[];
+  /** 설치 항목 (이름·경로·설명) */
+  installs: ServerInstall[];
   /** 접속 방법 목록 (중복 제거) */
   access_methods: string[];
   account_count: number;
@@ -130,6 +132,19 @@ export interface ServerHardware {
   mounts: ServerMount[];
 }
 
+export interface ServerInstall {
+  idx: number;
+  name: string;
+  path: string | null;
+  description: string | null;
+}
+
+export interface ServerInstallInput {
+  name: string;
+  path?: string;
+  description?: string;
+}
+
 export interface ServerAccount {
   idx: number;
   access: string;
@@ -156,7 +171,7 @@ export interface ServerCredential {
   password: string | null;
 }
 
-export type AuditAction = "credentials_view" | "server_create" | "server_update" | "accounts_change" | "history_change" | "server_delete" | "auto_register" | "server_approve" | "other";
+export type AuditAction = "credentials_view" | "server_create" | "server_update" | "accounts_change" | "installs_change" | "history_change" | "server_delete" | "auto_register" | "server_approve" | "other";
 
 export interface AuditEntry {
   idx: number;
@@ -220,6 +235,8 @@ export interface ServerWriteRequest {
   manager?: string;
   /** 접속 계정 전부 교체. 생략하면 그대로. password 빈 줄은 기존 값 유지 */
   accounts?: ServerAccountInput[];
+  /** 설치 항목 전부 교체. 생략하면 그대로 */
+  installs?: ServerInstallInput[];
   description?: string;
   status?: number;
 }
