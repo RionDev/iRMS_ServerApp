@@ -287,7 +287,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
                 <tr key={i}>
                   <td style={{ padding: "6px 8px" }}>{c.access}</td>
                   <td style={{ padding: "6px 8px", ...mono }}>{c.port ?? "-"}</td>
-                  <td style={{ padding: "6px 8px", ...mono }}>{c.account ?? "-"}</td>
+                  <td style={{ padding: "6px 8px", ...mono }}>{/^\[ad 계정명?\]@ad\.inca$/i.test(c.account ?? "") ? <span>id@ad.inca <span style={{ color: theme.colors.textMuted, fontFamily: theme.fontFamily }}>(본인 AD 계정)</span></span> : (c.account ?? "-")}</td>
                   <td style={{ padding: "6px 8px", ...mono }}>{c.password ?? "-"}{c.password && <button type="button" title="복사" onClick={() => { navigator.clipboard.writeText(c.password ?? "").catch(() => {}); }} style={{ marginLeft: "6px", border: "none", background: "none", color: theme.colors.textMuted, cursor: "pointer" }}>⧉</button>}</td>
                 </tr>
               ))}</tbody>
