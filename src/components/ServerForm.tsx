@@ -119,7 +119,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
       outbound_ips: clr(formatIpList(outboundIps), server?.outbound_ips),
       installs: [
         ...installs.filter((x) => x.name.trim()).map((x) => ({ kind: "install" as const, name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
-        ...compilers.filter((x) => x.name.trim()).map((x) => ({ kind: "compiler" as const, name: x.name.trim(), path: x.path?.trim() || undefined, description: x.description?.trim() || undefined })),
+        ...compilers.filter((x) => x.name.trim()).map((x) => ({ kind: "compiler" as const, name: x.name.trim(), description: x.description?.trim() || undefined })),
       ],
       accounts: accounts.filter((a) => a.access.trim()).map((a) => ({ access: a.access.trim(), port: a.port?.trim() || undefined, account: a.account?.trim() || undefined, password: a.password || undefined })),
       name: clr(name.trim(), server?.name),
@@ -280,17 +280,16 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
         </div>
         {(/build|develop|개발|빌드/i.test(purposes.join(",")) || compilers.length > 0) && (
           <div>
-            <label style={labelStyle}>컴파일러 — 이름 | 버전 | 경로 (Build·Develop 서버)</label>
+            <label style={labelStyle}>컴파일러 — 이름 | 버전 (Build·Develop 서버)</label>
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
               {compilers.map((x, i) => (
-                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.4fr 20px", gap: "6px", alignItems: "center" }}>
+                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 20px", gap: "6px", alignItems: "center" }}>
                   <input value={x.name} onChange={(e) => setCompilers(compilers.map((y, k) => (k === i ? { ...y, name: e.target.value } : y)))} placeholder="이름 (gcc, MSVC, clang …)" maxLength={100} style={selectStyle} />
                   <input value={x.description ?? ""} onChange={(e) => setCompilers(compilers.map((y, k) => (k === i ? { ...y, description: e.target.value } : y)))} placeholder="버전 (4.8.5, 2010 …)" maxLength={255} style={{ ...selectStyle, ...monoStyle }} />
-                  <input value={x.path ?? ""} onChange={(e) => setCompilers(compilers.map((y, k) => (k === i ? { ...y, path: e.target.value } : y)))} placeholder="경로 (/usr/bin/gcc, C:\\Program Files\\…)" maxLength={255} style={{ ...selectStyle, ...monoStyle }} />
                   <button type="button" onClick={() => setCompilers(compilers.filter((_, k) => k !== i))} title="삭제" style={xBtn}>✕</button>
                 </div>
               ))}
-              <button type="button" onClick={() => setCompilers([...compilers, { kind: "compiler", name: "", path: "", description: "" }])} style={addBtn}>+ 컴파일러 추가</button>
+              <button type="button" onClick={() => setCompilers([...compilers, { kind: "compiler", name: "", description: "" }])} style={addBtn}>+ 컴파일러 추가</button>
             </div>
           </div>
         )}

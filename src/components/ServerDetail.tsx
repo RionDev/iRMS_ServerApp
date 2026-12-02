@@ -175,8 +175,7 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
             {s.installs.filter((x) => x.kind === "compiler").map((x) => (
               <tr key={x.idx}>
                 <td style={{ padding: "1px 10px 1px 0", fontWeight: 500 }}>{x.name}</td>
-                <td style={{ padding: "1px 10px 1px 0", ...mono }}>{x.description ?? ""}</td>
-                <td style={{ padding: "1px 0", ...mono, color: theme.colors.textMuted }}>{x.path ?? ""}</td>
+                <td style={{ padding: "1px 0", ...mono }}>{x.description ?? ""}</td>
               </tr>
             ))}
           </tbody></table>
