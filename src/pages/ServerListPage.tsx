@@ -1,3 +1,4 @@
+import type { GuideConfig } from "@common/components/GuideTour";
 import { AppLayout } from "@common/components/AppLayout";
 import { TABLE_ROW_H, TABLE_THEAD_H } from "@common/components/BaseTable";
 import { Button } from "@common/components/Button";
@@ -33,6 +34,18 @@ const OVERHEAD =
 
 /** 자동 새로고침 주기 — 에이전트 보고 주기(60초)와 맞춘다 */
 const REFRESH_MS = 60_000;
+
+const LIST_GUIDE: GuideConfig = {
+  id: "server/list",
+  steps: [
+    { target: "sidebar", title: "메뉴", body: "서버 목록, 에이전트(설치·버전) 화면을 오갑니다. 권한이 있으면 열람 기록도 보입니다." },
+    { target: "server-stats", title: "상태 요약", body: "전체 서버를 정상 · 경고·위험 · 미수신 · 오프라인 · 승인 대기로 나눠 셉니다. 1분마다 저절로 새로 고칩니다." },
+    { target: "server-search", title: "검색", body: "팀, OS, 이름 · 호스트명 · IP · 용도로 찾습니다." },
+    { target: "server-chips", title: "상태로 거르기", body: "누르면 그 상태의 서버만 봅니다. 승인 대기는 에이전트가 자동 등록해 아직 관리 팀이 안 정해진 서버입니다." },
+    { target: "server-actions", title: "새로고침 · CSV · 등록", body: "지금 바로 새로 고치거나, 등록된 서버 전부를 CSV(Excel)로 받습니다. 권한이 있으면 서버를 직접 등록할 수 있습니다." },
+    { target: "server-table", title: "서버 목록", body: "줄을 누르면 오른쪽에 상세가 열립니다. CPU · 메모리 · 디스크 상태와 서비스, 접속 정보(본인 비밀번호로 다시 확인), 승인 · 정보 수정이 거기 있습니다." },
+  ],
+};
 
 export function ServerListPage() {
   useAppAccess(SERVER_APP);
@@ -106,7 +119,7 @@ export function ServerListPage() {
   };
 
   return (
-    <AppLayout title="서버 목록" appName="서버" sidebarItems={navItems} version={__APP_VERSION__} contentMaxWidth="1400px">
+    <AppLayout title="서버 목록" appName="서버" sidebarItems={navItems} version={__APP_VERSION__} contentMaxWidth="1400px" guide={LIST_GUIDE}>
       <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: "min(900px, calc(100vh - 180px))" }}>
         <ServerStats reloadKey={reloadKey} />
         <ServerSearchBar
@@ -122,7 +135,7 @@ export function ServerListPage() {
             </>
           }
         />
-        <TableBlock>
+        <TableBlock guide="server-table">
           <ServerTable servers={items} onSelect={setSelected} />
           {nav.loading && items.length === 0 && <TableEmptyState>로딩 중...</TableEmptyState>}
           {!nav.loading && items.length === 0 && <TableEmptyState>서버가 없습니다.</TableEmptyState>}

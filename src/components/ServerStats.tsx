@@ -28,7 +28,7 @@ export function ServerStats({ reloadKey }: ServerStatsProps) {
   ];
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${cards.length}, 1fr)`, gap: "16px", marginBottom: "16px" }}>
+    <div data-guide="server-stats" style={{ display: "grid", gridTemplateColumns: `repeat(${cards.length}, 1fr)`, gap: "16px", marginBottom: "16px" }}>
       {cards.map((c) => (
         <div
           key={c.label}
