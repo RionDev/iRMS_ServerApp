@@ -4,7 +4,9 @@
 
 ## 책임
 
-- 서버 목록: 상태 카드(전체/정상/경고·위험/오프라인/미수신) → 검색바(OS·호스트명/IP/용도) → 상태 칩 → 표(상태·호스트명·IP·OS·CPU·메모리·디스크·마지막 수신). 60초마다 자동 새로고침
+- 서버 목록: 상태 카드(전체/정상/경고·위험/오프라인/미수신) → 검색바(OS·호스트명/IP/용도) → 상태 칩 → **맵(기본) | 표** 전환(고른 보기는 localStorage `server.listView`). 60초마다 자동 새로고침
+  - 맵(`components/ServerMap` + `utils/locationLayout`): 설치 위치(location) 값을 **정리 없이 그대로** 묶은 관계망. 위치가 다른 서버의 IP 면 그 서버(ESXi 등 호스트) 위의 VM 으로 잇고, 아니면 위치 글자가 묶음(허브), 비면 "위치 미지정". 운영 값은 `Server Room` 과 ESXi 호스트 IP 라 `Server Room → 호스트 → VM` 이 된다. 점 색 = 상태, 문제 서버가 묶음 안쪽. 노드를 누르면 표와 같은 상세 Drawer, 위치 이름표를 누르면 그 묶음으로 확대. 검색·칩은 전체 배치를 유지하고 안 맞는 서버만 흐리게. 끌기 이동·휠 확대·맞춤. 바탕은 끌기가 시작될 때만 포인터를 잡는다(먼저 잡으면 노드 클릭이 안 먹는다)
+  - 표: 상태·호스트명·IP·OS·CPU·메모리·디스크·마지막 수신
 - 서버 상세(Drawer): 배지·호스트명·액션(접속 정보 — BE 의 `can_view_credentials`(서버 소속 팀 LEAD 이상·ADMIN) 일 때만 / 정보 수정 / 삭제) → 기본 정보 → 현재 자원 미터 → CPU 최근 30분 → 감시 서비스(서버 config.env SERVICES 에 지정한 프로세스의 실행/중지, ESXi 는 VM) → 저장소(`components/StorageTable`: 한 줄 = 디스크 한 개. hw.disks 의 os_device 로 hw.mounts(df 줄) 를 잇고, RAID 열, 원격 마운트(NFS)는 볼륨 하나 = NAS 안 디스크 하나로 한 줄. 드로어 폭 900) → 최근 이벤트(에이전트가 보낸 비정상 종료·장비 교체) → 장비 이력(사람이 적는 기록: 날짜·내용·작성자, 상세는 읽기만 — 추가·삭제는 [정보 수정] 모달의 "장비 이력" 줄, 저장 때 `/history` POST·DELETE). 미수신 서버에는 설치 안내. 기본 정보의 "장비 식별자"는 에이전트가 읽은 하드웨어 시리얼
 - 서버 등록·수정(Modal): 등록 직후 에이전트 설치 안내 모달(`utils/install.ts`)을 띄운다. 에이전트가 먼저 보고한 서버는 BE 가 바로 활성으로 자동 등록하므로 "정보 수정"으로 담당자·용도·접속 정보(접속 계정 줄 — 방법|포트|계정|비밀번호, 서버당 여러 개, BE `accounts` / `server_accounts`; 방법은 `components/ComboInput` 선택지(기본 포트 표시) + 자유 입력, 방법을 바꾸면 포트가 비었거나 이전 기본 포트일 때만 새 기본 포트로 · 사용 포트(용도|포트, `utils/ports.ts` 가 `HTTP:80` 문자열로) · 접근 허용 IP·허용된 외부 IP(IP|설명 줄, `utils/iplist.ts` 가 `IP:설명` 문자열로). 설명 칸은 "메모"(엑셀 etc))를 보완한다(용도·담당자가 비어 있으면 상세에 안내). 승인대기 단계는 없고, 비활성은 폐기 서버 보관용
 - 열람 기록(`pages/AuditPage`, `/audit`): 접속 정보 열람·서버 등록/수정/삭제·접속 계정 변경·장비 이력 변경·자동 등록. 기간·행위·서버·사람 필터. 기능 키 `server_audit`(기본 ADMIN) — 메뉴는 `useServerNavItems()` 가 권한 있을 때만 붙인다
@@ -26,7 +28,7 @@
 - `src/features.ts` — 기능 키 (BE resource_service `src/features.py` 와 동일)
 - `src/types/server.ts` — BE 응답 타입, `src/services/serverService.ts` — API 호출 (`/api/resource/*`)
 - `src/utils/format.ts` — 상태 라벨·팀 이름·"n초 전"·가동 시간·시계 차이 표기
-- `src/components/` — StateBadge · Meter · Sparkline · ServerStats · ServerSearchBar · ServerTable · ServerDetail · ServerForm · InstallGuide · ComboInput(입력+선택지) · HoverCard(마우스 카드)
+- `src/components/` — StateBadge · Meter · Sparkline · ServerStats · ServerSearchBar · ServerTable · ServerMap(위치 맵) · ServerDetail · ServerForm · InstallGuide · ComboInput(입력+선택지) · HoverCard(마우스 카드)
 - `src/pages/` — ServerListPage · AgentPage · AuditPage, `src/navigation.tsx` — 사이드바
 
 ## 고유 규칙

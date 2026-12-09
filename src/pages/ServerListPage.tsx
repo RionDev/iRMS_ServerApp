@@ -17,6 +17,7 @@ import { ServerForm } from "../components/ServerForm";
 import { ServerSearchBar, type ServerFilters } from "../components/ServerSearchBar";
 import { ServerStats } from "../components/ServerStats";
 import { ServerTable } from "../components/ServerTable";
+import { ServerMap } from "../components/ServerMap";
 import { SERVER_APP, ServerFeature } from "../features";
 import { useServerNavItems } from "../navigation";
 import { buildServersCsv, downloadCsv } from "../utils/csv";
@@ -43,9 +44,13 @@ const LIST_GUIDE: GuideConfig = {
     { target: "server-search", title: "검색", body: "팀, OS, 이름 · 호스트명 · IP · 용도로 찾습니다." },
     { target: "server-chips", title: "상태로 거르기", body: "누르면 그 상태의 서버만 봅니다. 승인 대기는 에이전트가 자동 등록해 아직 관리 팀이 안 정해진 서버입니다." },
     { target: "server-actions", title: "새로고침 · CSV · 등록", body: "지금 바로 새로 고치거나, 등록된 서버 전부를 CSV(Excel)로 받습니다. 권한이 있으면 서버를 직접 등록할 수 있습니다." },
-    { target: "server-table", title: "서버 목록", body: "줄을 누르면 오른쪽에 상세가 열립니다. CPU · 메모리 · 디스크 상태와 서비스, 접속 정보(본인 비밀번호로 다시 확인), 승인 · 정보 수정이 거기 있습니다." },
+    { target: "server-view", title: "표 · 맵", body: "표로 보거나, 설치 위치로 묶은 맵으로 봅니다. 맵에서는 위치가 다른 서버의 IP 이면 그 서버(호스트) 위의 VM 으로 선을 잇습니다." },
+    { target: "server-table", title: "서버 목록", body: "줄(맵에서는 점)을 누르면 오른쪽에 상세가 열립니다. CPU · 메모리 · 디스크 상태와 서비스, 접속 정보(본인 비밀번호로 다시 확인), 승인 · 정보 수정이 거기 있습니다." },
   ],
 };
+
+type ViewMode = "table" | "map";
+const VIEW_KEY = "server.listView";
 
 export function ServerListPage() {
   useAppAccess(SERVER_APP);
@@ -53,6 +58,8 @@ export function ServerListPage() {
   const navItems = useServerNavItems();
   const { can } = useFeatures(SERVER_APP);
   const [filters, setFilters] = useState<ServerFilters>({});
+  const [mode, setMode] = useState<ViewMode>(() => (localStorage.getItem(VIEW_KEY) === "table" ? "table" : "map"));
+  const changeMode = (m: ViewMode) => { setMode(m); localStorage.setItem(VIEW_KEY, m); };
   const [state, setState] = useState<ServerState | "">("");
   const [selected, setSelected] = useState<Server | null>(null);
   const [editing, setEditing] = useState<Server | null>(null);
@@ -83,6 +90,26 @@ export function ServerListPage() {
     const t = setInterval(() => { if (!pauseRef.current) refresh(); }, REFRESH_MS);
     return () => clearInterval(t);
   }, [refresh]);
+
+  // 맵: 배치는 전체 서버로, 검색 · 상태 칩은 맞는 서버만 진하게 (안 맞는 서버를 빼면 모양이 매번 바뀐다)
+  const [mapAll, setMapAll] = useState<Server[]>([]);
+  const [mapMatch, setMapMatch] = useState<Set<number> | null>(null);
+  const [mapLoading, setMapLoading] = useState(false);
+  const filtered = Object.keys(filters).length > 0 || state !== "";
+  useEffect(() => {
+    if (mode !== "map") return;
+    let alive = true;
+    setMapLoading(true);
+    Promise.all([
+      getAllServers(),
+      filtered ? getAllServers({ ...filters, state: state || undefined }) : Promise.resolve(null),
+    ])
+      .then(([all, hit]) => { if (!alive) return; setMapAll(all); setMapMatch(hit ? new Set(hit.map((s) => s.idx)) : null); })
+      .catch(() => {})
+      .finally(() => { if (alive) setMapLoading(false); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, filterKey, reloadKey]);
 
   // 드로어가 열린 채 새로고침되면 선택 서버도 최신으로
   useEffect(() => {
@@ -128,6 +155,7 @@ export function ServerListPage() {
           onStateChange={setState}
           actions={
             <>
+              <ViewSwitch mode={mode} onChange={changeMode} />
               <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>갱신 {lastSync.toLocaleTimeString()}</span>
               <Button variant="secondary" onClick={refresh} disabled={nav.loading}>새로고침</Button>
               <Button variant="secondary" onClick={exportCsv} disabled={csvBusy} title="등록된 서버 전부를 CSV 로 (Excel 에서 바로 열림)">{csvBusy ? "CSV 만드는 중…" : "CSV"}</Button>
@@ -135,6 +163,11 @@ export function ServerListPage() {
             </>
           }
         />
+        {mode === "map" ? (
+          <div data-guide="server-table" style={{ display: "flex", flex: 1 }}>
+            <ServerMap servers={mapAll} match={mapMatch} onSelect={setSelected} loading={mapLoading} />
+          </div>
+        ) : (
         <TableBlock guide="server-table">
           <ServerTable servers={items} onSelect={setSelected} />
           {nav.loading && items.length === 0 && <TableEmptyState>로딩 중...</TableEmptyState>}
@@ -144,6 +177,7 @@ export function ServerListPage() {
               hasPrev={nav.hasPrev} hasNext={nav.hasNext} onPrev={nav.prev} onNext={nav.next} loading={nav.loading} />
           </div>
         </TableBlock>
+        )}
       </div>
 
       <Drawer isOpen={selected !== null} onClose={() => setSelected(null)} width="900px">
@@ -165,5 +199,36 @@ export function ServerListPage() {
       />
       <ServerForm isOpen={formOpen} onClose={() => { setFormOpen(false); setEditing(null); }} server={editing} onSubmit={submitForm} />
     </AppLayout>
+  );
+}
+
+/** 표 | 맵 전환 (두 칸 버튼) */
+function ViewSwitch({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode) => void }) {
+  const { theme } = useThemeStore();
+  const c = theme.colors;
+  const item = (m: ViewMode, label: string) => {
+    const on = mode === m;
+    return (
+      <button
+        key={m}
+        type="button"
+        aria-pressed={on}
+        onClick={() => onChange(m)}
+        style={{
+          padding: "4px 12px", border: "none", borderRadius: 999,
+          background: on ? c.surface : "transparent",
+          color: on ? c.text : c.textMuted,
+          fontWeight: on ? 600 : 400,
+          boxShadow: on ? "0 1px 2px rgba(15,23,42,0.12)" : "none",
+          fontSize: theme.fontSize.sm, fontFamily: theme.fontFamily, cursor: "pointer",
+        }}
+      >{label}</button>
+    );
+  };
+  return (
+    <div data-guide="server-view" role="group" aria-label="보기 방식" style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, background: c.surfaceMuted, border: `1px solid ${c.border}` }}>
+      {item("table", "표")}
+      {item("map", "맵")}
+    </div>
   );
 }
