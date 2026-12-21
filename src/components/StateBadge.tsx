@@ -1,3 +1,4 @@
+import { StatusBadge, type StatusTone } from "@common/components/StatusBadge";
 import { useThemeStore } from "@common/stores/themeStore";
 import type { Theme } from "@common/styles/theme";
 import type { Server, ServerState } from "../types/server";
@@ -19,31 +20,16 @@ interface StateBadgeProps {
   label?: string;
 }
 
+const TONE: Record<ServerState, StatusTone> = { ok: "success", warning: "warning", danger: "danger", offline: "muted", unreported: "muted" };
+
+/** 상태 배지 — 공통 StatusBadge(연한 바탕 + 점). 미수신만 점선 테두리를 둘러 오프라인과 가른다 */
 export function StateBadge({ server, state, label }: StateBadgeProps) {
   const { theme } = useThemeStore();
   const st = server?.state ?? state ?? "unreported";
   const text = label ?? (server ? unreportedLabel(server) : STATE_LABEL[st]);
-  const color = stateColor(theme, st);
-  const dashed = st === "unreported";
+  const badge = <StatusBadge tone={TONE[st]}>{text}</StatusBadge>;
+  if (st !== "unreported") return badge;
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "6px",
-        padding: "2px 10px",
-        borderRadius: "999px",
-        fontSize: theme.fontSize.sm,
-        fontWeight: 500,
-        color,
-        border: `1px ${dashed ? "dashed" : "solid"} ${color}`,
-        backgroundColor: `${color}1a`,
-        whiteSpace: "nowrap",
-        lineHeight: "18px",
-      }}
-    >
-      <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: color }} />
-      {text}
-    </span>
+    <span style={{ display: "inline-flex", borderRadius: "999px", outline: `1px dashed ${theme.colors.textMuted}`, outlineOffset: "-1px", verticalAlign: "middle" }}>{badge}</span>
   );
 }

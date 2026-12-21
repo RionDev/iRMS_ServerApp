@@ -7,7 +7,7 @@ interface ServerStatsProps {
   reloadKey?: number;
 }
 
-/** 목업 .stats: 전체 / 정상 / 경고·위험 / 오프라인 카드 + 미수신(IP 는 있지만 보고 없는 서버) */
+/** 상태 요약 — 전체 · 정상 · 경고·위험 · 미수신 · 오프라인 · 승인 대기 숫자 칸 한 줄 */
 export function ServerStats({ reloadKey }: ServerStatsProps) {
   const { theme } = useThemeStore();
   const [s, setS] = useState<ServerSummary | null>(null);
@@ -18,35 +18,37 @@ export function ServerStats({ reloadKey }: ServerStatsProps) {
     return () => { mounted = false; };
   }, [reloadKey]);
 
-  const cards: { label: string; value: number | null; color: string }[] = [
-    { label: "전체 서버", value: s?.total ?? null, color: theme.colors.primary },
-    { label: "정상", value: s?.ok ?? null, color: theme.colors.success },
-    { label: "경고 · 위험", value: s ? s.warning + s.danger : null, color: theme.colors.warning },
-    { label: "미수신", value: s?.unreported ?? null, color: theme.colors.danger },
-    { label: "오프라인 (꺼 둔 장비)", value: s?.offline ?? null, color: theme.colors.textMuted },
-    { label: "승인 대기", value: s?.pending ?? null, color: theme.colors.warning },
+  const cards: { label: string; value: number | null; tone?: string }[] = [
+    { label: "전체 서버", value: s?.total ?? null },
+    { label: "정상", value: s?.ok ?? null },
+    { label: "경고 · 위험", value: s ? s.warning + s.danger : null, tone: s && s.warning + s.danger > 0 ? theme.colors.warningSoftText : undefined },
+    { label: "미수신", value: s?.unreported ?? null, tone: s && s.unreported > 0 ? theme.colors.dangerSoftText : undefined },
+    { label: "오프라인 (꺼 둔 장비)", value: s?.offline ?? null },
+    { label: "승인 대기", value: s?.pending ?? null, tone: s && s.pending > 0 ? theme.colors.warningSoftText : undefined },
   ];
 
+  // 숫자 칸 한 줄(56px) — 맵 · 표 둘 다 위에 둔다. 칩에는 건수를 넣지 않는다
   return (
-    <div data-guide="server-stats" style={{ display: "grid", gridTemplateColumns: `repeat(${cards.length}, 1fr)`, gap: "16px", marginBottom: "16px" }}>
+    <div data-guide="server-stats" style={{ display: "grid", gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))`, gap: "12px", flex: "0 0 56px" }}>
       {cards.map((c) => (
         <div
           key={c.label}
           style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "8px",
+            padding: "0 16px",
             backgroundColor: theme.colors.surface,
             border: `1px solid ${theme.colors.border}`,
-            borderRadius: theme.radius.md,
-            boxShadow: theme.shadow.card,
-            padding: "14px 18px",
+            borderRadius: theme.radius.lg,
+            fontSize: theme.fontSize.sm,
+            color: theme.colors.textSecondary,
+            minWidth: 0,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>
-            <span style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: c.color }} />
-            {c.label}
-          </div>
-          <div style={{ fontSize: "24px", fontWeight: 700, marginTop: "6px", color: theme.colors.text }}>
-            {c.value ?? "-"}
-          </div>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.label}</span>
+          <b style={{ fontSize: "20px", fontWeight: 600, color: c.tone ?? theme.colors.text, fontVariantNumeric: "tabular-nums" }}>{c.value ?? "-"}</b>
         </div>
       ))}
     </div>

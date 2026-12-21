@@ -1,3 +1,4 @@
+import { Button } from "@common/components/Button";
 import { useThemeStore } from "@common/stores/themeStore";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Server, ServerState } from "../types/server";
@@ -61,8 +62,8 @@ export function ServerMap({ servers, match, onSelect, loading }: ServerMapProps)
     const b = layout.bounds;
     const bw = b.maxX - b.minX;
     const bh = b.maxY - b.minY;
-    const k = Math.min(MAX_K, Math.max(MIN_K, Math.min((size.w - FIT_PAD * 2) / bw, (size.h - FIT_PAD * 2 - 40) / bh)));
-    setView({ k, x: size.w / 2 - ((b.minX + b.maxX) / 2) * k, y: (size.h - 40) / 2 - ((b.minY + b.maxY) / 2) * k });
+    const k = Math.min(MAX_K, Math.max(MIN_K, Math.min((size.w - FIT_PAD * 2) / bw, (size.h - FIT_PAD * 2) / bh)));
+    setView({ k, x: size.w / 2 - ((b.minX + b.maxX) / 2) * k, y: size.h / 2 - ((b.minY + b.maxY) / 2) * k });
   }, [layout, size.w, size.h]);
 
   // 처음 · 서버 구성이 바뀔 때 · 화면 크기가 바뀔 때 맞춤
@@ -112,8 +113,44 @@ export function ServerMap({ servers, match, onSelect, loading }: ServerMapProps)
     label: mix(c.text, 78, c.textMuted),
   }), [c, isDarkMode]);
 
+  // 맵 아래 범례 띠 40px — 맵 위에 겹치지 않는다. 조작 안내 · 맞춤도 여기
+  const legend = (
+    <div aria-label="범례" style={{
+      flex: "0 0 40px", display: "flex", alignItems: "center", gap: 14, padding: "0 16px", borderTop: `1px solid ${c.border}`,
+      fontSize: theme.fontSize.sm, color: c.textSecondary, whiteSpace: "nowrap", overflow: "hidden", background: c.surface,
+    }}>
+      {LEGEND.map((st) => (
+        <span key={st} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          <svg width="12" height="12" aria-hidden>
+            <circle cx="6" cy="6" r="4.5"
+              fill={st === "unreported" ? "none" : st === "offline" ? mix(c.textMuted, 70, c.text) : stateColor(theme, st)}
+              stroke={st === "unreported" ? c.textMuted : "none"} strokeDasharray={st === "unreported" ? "2 2" : undefined} strokeWidth={1.4} />
+          </svg>
+          {STATE_LABEL[st]}
+        </span>
+      ))}
+      <span style={{ width: 1, height: 14, background: c.border, flex: "none" }} />
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+        <svg width="16" height="12" aria-hidden><circle cx="8" cy="6" r="3.5" fill={c.textMuted} /><circle cx="8" cy="6" r="5.5" fill="none" stroke={c.textMuted} strokeWidth={1} /></svg>
+        호스트 — 위치가 이 서버 IP 인 VM 을 묶음
+      </span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+        <svg width="18" height="2" aria-hidden><line x1="0" y1="1" x2="18" y2="1" stroke={pal.vmEdge} strokeWidth={2} /></svg>
+        호스트 → VM
+      </span>
+      <span style={{ marginLeft: "auto", color: c.textMuted, overflow: "hidden", textOverflow: "ellipsis" }}>휠 확대 · 끌어 이동 · 위치 이름표를 누르면 그 묶음으로</span>
+      <Button type="button" variant="secondary" size="sm" onClick={fit}>맞춤</Button>
+    </div>
+  );
+  const outer: CSSProperties = { display: "flex", flexDirection: "column", flex: 1, minHeight: 0, minWidth: 0 };
+
   if (!view) {
-    return <div ref={wrap} style={{ ...frame(pal.bg, c.border), display: "grid", placeItems: "center", color: c.textMuted }}>{loading ? "불러오는 중…" : ""}</div>;
+    return (
+      <div style={outer}>
+        <div ref={wrap} style={{ ...frame(pal.bg), display: "grid", placeItems: "center", color: c.textMuted }}>{loading ? "불러오는 중…" : ""}</div>
+        {legend}
+      </div>
+    );
   }
 
   const sx = (n: { x: number }) => n.x * view.k + view.x;
@@ -154,14 +191,15 @@ export function ServerMap({ servers, match, onSelect, loading }: ServerMapProps)
     // 위치(허브)를 누르면 그 묶음으로 확대
     const area = layout.areas.find((a) => a.id === n.id);
     if (!area || !size.w) return;
-    const k = Math.min(MAX_K, Math.max(MIN_K, Math.min(size.w, size.h - 40) / (area.R * 2 + 80)));
-    setView({ k, x: size.w / 2 - area.x * k, y: (size.h - 40) / 2 - area.y * k });
+    const k = Math.min(MAX_K, Math.max(MIN_K, Math.min(size.w, size.h) / (area.R * 2 + 80)));
+    setView({ k, x: size.w / 2 - area.x * k, y: size.h / 2 - area.y * k });
   };
 
   const colorOf = (s: Server) => (s.state === "offline" ? mix(c.textMuted, 70, c.text) : stateColor(theme, s.state));
 
   return (
-    <div ref={wrap} data-guide="server-map" style={frame(pal.bg, c.border)}>
+    <div style={outer}>
+    <div ref={wrap} data-guide="server-map" style={frame(pal.bg)}>
       <svg
         width={size.w}
         height={size.h}
@@ -337,42 +375,13 @@ export function ServerMap({ servers, match, onSelect, loading }: ServerMapProps)
         </div>
       )}
 
-      {/* 범례 · 맞춤 */}
-      <div style={{
-        position: "absolute", left: 12, right: 12, bottom: 10,
-        display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap",
-        fontSize: theme.fontSize.sm, color: c.textMuted, pointerEvents: "none",
-      }}>
-        {LEGEND.map((st) => (
-          <span key={st} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-            <svg width="12" height="12" aria-hidden>
-              <circle cx="6" cy="6" r="4.5"
-                fill={st === "unreported" ? "none" : st === "offline" ? mix(c.textMuted, 70, c.text) : stateColor(theme, st)}
-                stroke={st === "unreported" ? c.textMuted : "none"} strokeDasharray={st === "unreported" ? "2 2" : undefined} strokeWidth={1.4} />
-            </svg>
-            {STATE_LABEL[st]}
-          </span>
-        ))}
-        <span style={{ width: 1, height: 12, background: c.border }} />
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-          <svg width="16" height="12" aria-hidden><circle cx="8" cy="6" r="3.5" fill={c.textMuted} /><circle cx="8" cy="6" r="5.5" fill="none" stroke={c.textMuted} strokeWidth={1} /></svg>
-          호스트 (위치가 이 서버 IP 인 VM 을 묶음)
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-          <svg width="18" height="2" aria-hidden><line x1="0" y1="1" x2="18" y2="1" stroke={pal.vmEdge} strokeWidth={2} /></svg>
-          호스트 → VM
-        </span>
-        <span style={{ marginLeft: "auto", pointerEvents: "auto" }}>
-          <button type="button" onClick={fit} style={{
-            padding: "3px 10px", borderRadius: 999, border: `1px solid ${c.border}`, background: c.surface,
-            color: c.text, fontSize: theme.fontSize.sm, fontFamily: theme.fontFamily, cursor: "pointer",
-          }}>맞춤</button>
-        </span>
-      </div>
+    </div>
+    {legend}
     </div>
   );
 }
 
-function frame(bg: string, border: string): CSSProperties {
-  return { position: "relative", flex: 1, minHeight: 560, borderRadius: 12, border: `1px solid ${border}`, background: bg, overflow: "hidden" };
+/** 맵 칸 — 카드 안이라 테두리 · 둥근 모서리 없이 바탕만 */
+function frame(bg: string): CSSProperties {
+  return { position: "relative", flex: 1, minHeight: 0, background: bg, overflow: "hidden" };
 }

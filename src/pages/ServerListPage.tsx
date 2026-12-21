@@ -3,20 +3,20 @@ import { AppLayout } from "@common/components/AppLayout";
 import { TABLE_ROW_H, TABLE_THEAD_H } from "@common/components/BaseTable";
 import { Button } from "@common/components/Button";
 import { Drawer } from "@common/components/Drawer";
-import { Pagination } from "@common/components/Pagination";
+import { ErrorBanner } from "@common/components/ErrorBanner";
+import { PagedTable } from "@common/components/PagedTable";
 import { TableBlock } from "@common/components/TableBlock";
-import { TableEmptyState } from "@common/components/TableEmptyState";
 import { useAppAccess } from "@common/hooks/useAuth";
 import { useFeatures } from "@common/hooks/useFeatures";
 import { LAYOUT, useFixedPageSize } from "@common/hooks/useFixedPageSize";
 import { usePagedNav } from "@common/hooks/usePagedNav";
 import { useThemeStore } from "@common/stores/themeStore";
-import { useCallback, useRef, useEffect, useMemo, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { ServerDetail } from "../components/ServerDetail";
 import { ServerForm } from "../components/ServerForm";
 import { ServerSearchBar, type ServerFilters } from "../components/ServerSearchBar";
 import { ServerStats } from "../components/ServerStats";
-import { ServerTable } from "../components/ServerTable";
+import { useServerColumns } from "../components/ServerTable";
 import { ServerMap } from "../components/ServerMap";
 import { SERVER_APP, ServerFeature } from "../features";
 import { useServerNavItems } from "../navigation";
@@ -25,27 +25,25 @@ import { createServer, getServer, getServers, updateServer, getAllServers } from
 import { InstallGuideModal } from "../components/InstallGuide";
 import type { Server, ServerState, ServerWriteRequest } from "../types/server";
 
-/** 통계 카드 행(≈76) + 칩 행(≈44) 을 overhead 에 더한다 */
-const STATS_H = 76 + 16;
-const CHIPS_H = 44;
-const TABLEBLOCK_PAD_Y = 32;
+/** 숫자 칸 한 줄(56) + 사이 16 을 표 카드(검색 줄 · 상태 띠 안) 겹 높이에 더한다 */
+const STATS_H = 56 + 16;
 const OVERHEAD =
-  LAYOUT.HEADER_H + LAYOUT.FOOTER_H + LAYOUT.MAIN_PAD_Y + STATS_H + LAYOUT.SEARCHBAR_H + LAYOUT.SEARCHBAR_MARGIN +
-  CHIPS_H + TABLEBLOCK_PAD_Y + TABLE_THEAD_H + LAYOUT.PAGINATION_H;
+  LAYOUT.HEADER_H + LAYOUT.FOOTER_H + LAYOUT.MAIN_PAD_Y + STATS_H + LAYOUT.TABLE_BLOCK_BORDER_Y +
+  LAYOUT.SEARCHBAR_H + LAYOUT.FILTER_ROW_H + TABLE_THEAD_H + LAYOUT.PAGINATION_H;
 
 /** 자동 새로고침 주기 — 에이전트 보고 주기(60초)와 맞춘다 */
 const REFRESH_MS = 60_000;
 
 const LIST_GUIDE: GuideConfig = {
-  id: "server/list",
+  id: "server/list@2",
   steps: [
-    { target: "sidebar", title: "메뉴", body: "서버 목록, 에이전트(설치·버전) 화면을 오갑니다. 권한이 있으면 열람 기록도 보입니다." },
-    { target: "server-stats", title: "상태 요약", body: "전체 서버를 정상 · 경고·위험 · 미수신 · 오프라인 · 승인 대기로 나눠 셉니다. 1분마다 저절로 새로 고칩니다." },
-    { target: "server-search", title: "검색", body: "팀, OS, 이름 · 호스트명 · IP · 용도로 찾습니다." },
-    { target: "server-chips", title: "상태로 거르기", body: "누르면 그 상태의 서버만 봅니다. 승인 대기는 에이전트가 자동 등록해 아직 관리 팀이 안 정해진 서버입니다." },
+    { target: "sidebar", title: "메뉴", body: "모니터링에 서버 목록 · 에이전트(설치 · 버전)가 있습니다. 권한이 있으면 기록에 열람 기록도 보입니다." },
+    { target: "server-stats", title: "상태 요약", body: "전체 서버를 정상 · 경고·위험 · 미수신 · 오프라인 · 승인 대기로 나눠 셉니다. 맵 · 표 어느 쪽에서나 위에 한 줄로 보입니다. 1분마다 저절로 새로 고칩니다." },
+    { target: "server-search", title: "검색", body: "이름 · 호스트명 · IP · 용도, OS, 팀으로 찾습니다." },
+    { target: "server-chips", title: "상태로 거르기", body: "누르면 그 상태의 서버만 봅니다(맵에서는 안 맞는 서버만 흐려집니다). 승인 대기는 에이전트가 자동 등록해 아직 관리 팀이 안 정해진 서버입니다." },
     { target: "server-actions", title: "새로고침 · CSV · 등록", body: "지금 바로 새로 고치거나, 등록된 서버 전부를 CSV(Excel)로 받습니다. 권한이 있으면 서버를 직접 등록할 수 있습니다." },
-    { target: "server-view", title: "표 · 맵", body: "표로 보거나, 설치 위치로 묶은 맵으로 봅니다. 맵에서는 위치가 다른 서버의 IP 이면 그 서버(호스트) 위의 VM 으로 선을 잇습니다." },
-    { target: "server-table", title: "서버 목록", body: "줄(맵에서는 점)을 누르면 오른쪽에 상세가 열립니다. CPU · 메모리 · 디스크 상태와 서비스, 접속 정보(본인 비밀번호로 다시 확인), 승인 · 정보 수정이 거기 있습니다." },
+    { target: "server-view", title: "표 · 맵", body: "표로 보거나, 설치 위치로 묶은 맵으로 봅니다. 맵에서는 위치가 다른 서버의 IP 이면 그 서버(호스트) 위의 VM 으로 선을 잇습니다. 범례와 맞춤은 맵 아래 띠에 있습니다." },
+    { target: "server-table", title: "서버 목록", body: "표는 상태 · 이름 · IP · 용도 · 자원(CPU · 메모리 · 디스크) · 마지막 수신입니다. 줄(맵에서는 점)을 누르면 오른쪽 서랍에 상세가 열리고, 개요 · 서비스/VM · 저장소 · 기록 탭으로 나뉩니다. 팀 · OS 는 개요에 있습니다." },
   ],
 };
 
@@ -68,18 +66,17 @@ export function ServerListPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [lastSync, setLastSync] = useState<Date>(new Date());
   const [installFor, setInstallFor] = useState<Server | null>(null);   // 등록 직후 에이전트 설치 안내
+  const columns = useServerColumns();
   const pageSize = useFixedPageSize({ overhead: OVERHEAD, rowHeight: TABLE_ROW_H });
   const filterKey = JSON.stringify({ ...filters, state });
 
   const fetcher = useCallback(
     (cursor: string | undefined, snapshotIdx: number | undefined, size: number) =>
-      getServers({ q: filters.q, os: filters.os, state: state || undefined }, cursor, snapshotIdx, size),
+      getServers({ ...filters, state: state || undefined }, cursor, snapshotIdx, size),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filterKey],
   );
   const nav = usePagedNav<Server>({ fetcher, size: pageSize, deps: [filterKey] });
-
-  const items = nav.items;
 
   // 자동 새로고침: 목록은 nav.refresh (기존 행 유지 → 깜빡임 없음), 카드·드로어는 reloadKey 로 다시 읽는다
   const refresh = useCallback(() => { void nav.refresh(); setReloadKey((k) => k + 1); setLastSync(new Date()); }, [nav.refresh]);
@@ -95,6 +92,7 @@ export function ServerListPage() {
   const [mapAll, setMapAll] = useState<Server[]>([]);
   const [mapMatch, setMapMatch] = useState<Set<number> | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
   const filtered = Object.keys(filters).length > 0 || state !== "";
   useEffect(() => {
     if (mode !== "map") return;
@@ -104,8 +102,8 @@ export function ServerListPage() {
       getAllServers(),
       filtered ? getAllServers({ ...filters, state: state || undefined }) : Promise.resolve(null),
     ])
-      .then(([all, hit]) => { if (!alive) return; setMapAll(all); setMapMatch(hit ? new Set(hit.map((s) => s.idx)) : null); })
-      .catch(() => {})
+      .then(([all, hit]) => { if (!alive) return; setMapAll(all); setMapMatch(hit ? new Set(hit.map((s) => s.idx)) : null); setMapError(null); })
+      .catch(() => { if (alive) setMapError("서버 목록을 불러오지 못했습니다. 1분 뒤 저절로 다시 읽습니다."); })
       .finally(() => { if (alive) setMapLoading(false); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,42 +143,59 @@ export function ServerListPage() {
     } catch { /* interceptor alert */ }
   };
 
+  const toolbar = (
+    <ServerSearchBar
+      onSearch={setFilters}
+      state={state}
+      onStateChange={setState}
+      view={<ViewSwitch mode={mode} onChange={changeMode} />}
+      actions={
+        <>
+          <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, whiteSpace: "nowrap" }}>{lastSync.toLocaleTimeString()} 갱신</span>
+          <Button variant="ghost" size="sm" icon="update" onClick={refresh} disabled={nav.loading}>새로고침</Button>
+          <Button variant="secondary" size="sm" onClick={exportCsv} busy={csvBusy} busyLabel="CSV 만드는 중…" title="등록된 서버 전부를 CSV 로 (Excel 에서 바로 열림)">CSV</Button>
+          {can(ServerFeature.MANAGE) && <Button icon="plus" onClick={() => { setEditing(null); setFormOpen(true); }}>서버 등록</Button>}
+        </>
+      }
+    />
+  );
+
   return (
-    <AppLayout title="서버 목록" appName="서버" sidebarItems={navItems} version={__APP_VERSION__} contentMaxWidth="1400px" guide={LIST_GUIDE}>
-      <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: "min(900px, calc(100vh - 180px))" }}>
+    <AppLayout
+      title="서버 목록"
+      description="설치 위치로 묶은 맵이나 표로 서버 상태를 봅니다. 1분마다 저절로 새로 고칩니다."
+      appName="서버"
+      sidebarItems={navItems}
+      version={__APP_VERSION__}
+      contentMaxWidth="none"
+      guide={LIST_GUIDE}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: "16px", flex: 1, minHeight: 0 }}>
         <ServerStats reloadKey={reloadKey} />
-        <ServerSearchBar
-          onSearch={setFilters}
-          state={state}
-          onStateChange={setState}
-          actions={
-            <>
-              <ViewSwitch mode={mode} onChange={changeMode} />
-              <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>갱신 {lastSync.toLocaleTimeString()}</span>
-              <Button variant="secondary" onClick={refresh} disabled={nav.loading}>새로고침</Button>
-              <Button variant="secondary" onClick={exportCsv} disabled={csvBusy} title="등록된 서버 전부를 CSV 로 (Excel 에서 바로 열림)">{csvBusy ? "CSV 만드는 중…" : "CSV"}</Button>
-              {can(ServerFeature.MANAGE) && <Button onClick={() => { setEditing(null); setFormOpen(true); }}>서버 등록</Button>}
-            </>
-          }
-        />
         {mode === "map" ? (
-          <div data-guide="server-table" style={{ display: "flex", flex: 1 }}>
+          <TableBlock guide="server-table" style={{ minHeight: "520px" }}>
+            {toolbar}
+            {mapError && <ErrorBanner onRetry={refresh}>{mapError}</ErrorBanner>}
             <ServerMap servers={mapAll} match={mapMatch} onSelect={setSelected} loading={mapLoading} />
-          </div>
+          </TableBlock>
         ) : (
-        <TableBlock guide="server-table">
-          <ServerTable servers={items} onSelect={setSelected} />
-          {nav.loading && items.length === 0 && <TableEmptyState>로딩 중...</TableEmptyState>}
-          {!nav.loading && items.length === 0 && <TableEmptyState>서버가 없습니다.</TableEmptyState>}
-          <div style={{ marginTop: "auto" }}>
-            <Pagination page={nav.page} totalPages={nav.totalPages} total={nav.total} totalCapped={nav.totalCapped}
-              hasPrev={nav.hasPrev} hasNext={nav.hasNext} onPrev={nav.prev} onNext={nav.next} loading={nav.loading} />
-          </div>
-        </TableBlock>
+          <PagedTable
+            guide="server-table"
+            nav={nav}
+            columns={columns}
+            rowKey={(s) => s.idx}
+            onRowClick={setSelected}
+            isSelected={(s) => s.idx === selected?.idx}
+            toolbar={toolbar}
+            error={nav.error}
+            onRetry={refresh}
+            empty="조건에 맞는 서버가 없습니다."
+            emptyHint="다른 상태를 고르거나 초기화를 누르세요."
+          />
         )}
       </div>
 
-      <Drawer isOpen={selected !== null} onClose={() => setSelected(null)} width="900px">
+      <Drawer isOpen={selected !== null} onClose={() => setSelected(null)} width="720px">
         {selected && (
           <ServerDetail
             onModalChange={setDetailModalOpen}
@@ -188,7 +203,6 @@ export function ServerListPage() {
             server={selected}
             onClose={() => setSelected(null)}
             onEdit={(s) => { setEditing(s); setFormOpen(true); }}
-            onAfterDelete={refresh}
           />
         )}
       </Drawer>
@@ -197,12 +211,18 @@ export function ServerListPage() {
         onClose={() => setInstallFor(null)}
         intro={installFor && <span><b style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>{installFor.ip}</b> 이(가) 등록되었습니다. 서버에 에이전트(argus)를 설치해야 상태가 올라옵니다. 설치 전까지는 "미수신"으로 표시됩니다.</span>}
       />
-      <ServerForm isOpen={formOpen} onClose={() => { setFormOpen(false); setEditing(null); }} server={editing} onSubmit={submitForm} />
+      <ServerForm
+        isOpen={formOpen}
+        onClose={() => { setFormOpen(false); setEditing(null); }}
+        server={editing}
+        onSubmit={submitForm}
+        onDeleted={() => { setFormOpen(false); setEditing(null); setSelected(null); refresh(); }}
+      />
     </AppLayout>
   );
 }
 
-/** 표 | 맵 전환 (두 칸 버튼) */
+/** 표 | 맵 전환 (두 칸 버튼, 상태 띠 오른쪽) */
 function ViewSwitch({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode) => void }) {
   const { theme } = useThemeStore();
   const c = theme.colors;
@@ -215,18 +235,18 @@ function ViewSwitch({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode
         aria-pressed={on}
         onClick={() => onChange(m)}
         style={{
-          padding: "4px 12px", border: "none", borderRadius: 999,
+          height: "24px", padding: "0 12px", border: "none", borderRadius: theme.radius.sm,
           background: on ? c.surface : "transparent",
-          color: on ? c.text : c.textMuted,
+          color: on ? c.text : c.textSecondary,
           fontWeight: on ? 600 : 400,
-          boxShadow: on ? "0 1px 2px rgba(15,23,42,0.12)" : "none",
+          boxShadow: on ? `0 0 0 1px ${c.border}` : "none",
           fontSize: theme.fontSize.sm, fontFamily: theme.fontFamily, cursor: "pointer",
         }}
       >{label}</button>
     );
   };
   return (
-    <div data-guide="server-view" role="group" aria-label="보기 방식" style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, background: c.surfaceMuted, border: `1px solid ${c.border}` }}>
+    <div data-guide="server-view" role="group" aria-label="보기 방식" style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: theme.radius.md, background: c.surfaceMuted }}>
       {item("table", "표")}
       {item("map", "맵")}
     </div>

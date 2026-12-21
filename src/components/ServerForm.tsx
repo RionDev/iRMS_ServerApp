@@ -1,6 +1,9 @@
 import { Button } from "@common/components/Button";
 import { Input } from "@common/components/Input";
+import { ConfirmModal } from "@common/components/ConfirmModal";
 import { Modal } from "@common/components/Modal";
+import { useFeatures } from "@common/hooks/useFeatures";
+import { SERVER_APP, ServerFeature } from "../features";
 import { ComboInput, type ComboOption } from "./ComboInput";
 import { useThemeStore } from "@common/stores/themeStore";
 import { useEffect, useState } from "react";
@@ -8,7 +11,7 @@ import { formatPorts, normalizePort, parsePorts, portForPurpose, purposeForPort,
 import { serverTitle } from "../utils/format";
 import { formatIpList, parseIpList, type IpEntry } from "../utils/iplist";
 import type { ServerAccountInput, ServerHistory, ServerInstallInput } from "../types/server";
-import { addServerHistory, deleteServerHistory, getAllServers, getServerHistory, updateServerHistory } from "../services/serverService";
+import { addServerHistory, deleteServer, deleteServerHistory, getAllServers, getServerHistory, updateServerHistory } from "../services/serverService";
 import type { Server, ServerWriteRequest } from "../types/server";
 
 interface ServerFormProps {
@@ -18,6 +21,8 @@ interface ServerFormProps {
   server?: Server | null;
   /** 저장 결과(등록이면 새 서버)를 돌려주면 장비 이력 추가에 쓴다 */
   onSubmit: (data: ServerWriteRequest) => Promise<Server | void>;
+  /** 수정 창의 "이 서버 삭제" 로 지운 뒤 */
+  onDeleted?: () => void;
 }
 
 /**
@@ -35,7 +40,9 @@ const ACCESS_OPTIONS: ComboOption[] = ACCESS_METHODS.map((m) => ({ value: m, hin
 const defaultPort = (access: string) => DEFAULT_PORT[access.trim().toLowerCase()] ?? "";
 const SERVER_ROOM = "Server Room";
 
-export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProps) {
+export function ServerForm({ isOpen, onClose, server, onSubmit, onDeleted }: ServerFormProps) {
+  const { can } = useFeatures(SERVER_APP);
+  const [deleting, setDeleting] = useState(false);
   const { theme } = useThemeStore();
   const [ip, setIp] = useState("");
   const [purposes, setPurposes] = useState<string[]>([]);   // 용도 여러 개 — 저장은 "A, B" 로 합침
@@ -166,6 +173,8 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
     fontFamily: theme.fontFamily, fontSize: theme.fontSize.base, color: theme.colors.text, backgroundColor: theme.colors.surface, boxSizing: "border-box",
   };
   const labelStyle: React.CSSProperties = { display: "block", fontSize: theme.fontSize.sm, color: theme.colors.textMuted, marginBottom: "4px" };
+  const hintStyle: React.CSSProperties = { fontWeight: 400, color: theme.colors.textMuted, marginLeft: "4px" };
+  const sectionStyle: React.CSSProperties = { fontSize: theme.fontSize.sm, fontWeight: 600, color: theme.colors.textSecondary, paddingTop: "8px", borderTop: `1px solid ${theme.colors.border}` };
   const monoStyle: React.CSSProperties = { fontFamily: "ui-monospace, Menlo, Consolas, monospace" };
   const xBtn: React.CSSProperties = { border: "none", background: "none", color: theme.colors.textMuted, cursor: "pointer", fontSize: theme.fontSize.base };
   const addBtn: React.CSSProperties = { alignSelf: "flex-start", border: `1px dashed ${theme.colors.border}`, background: "none", color: theme.colors.textMuted, borderRadius: theme.radius.sm, padding: "4px 10px", cursor: "pointer", fontFamily: theme.fontFamily, fontSize: theme.fontSize.sm };
@@ -188,12 +197,24 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
   );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={server?.status === 1 ? "서버 승인" : server ? "서버 정보 수정" : "서버 등록"} staticBackdrop>
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <Modal isOpen={isOpen} onClose={onClose} title={server?.status === 1 ? "서버 승인" : server ? "서버 정보 수정" : "서버 등록"} maxWidth={720} staticBackdrop>
+      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "14px", width: "min(672px, calc(90vw - 48px))" }}>
+        {!server && (
+          <div style={{ padding: "10px 12px", borderRadius: theme.radius.md, background: theme.colors.primarySoft, color: theme.colors.primarySoftText, fontSize: theme.fontSize.sm }}>
+            에이전트를 설치하면 첫 보고에서 자동으로 등록됩니다. 직접 등록은 에이전트를 설치할 수 없는 장비(NAS · 스위치 등)에만 쓰세요.
+          </div>
+        )}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 16px", alignItems: "start" }}>
         {server ? (
           <Input label="IP (변경 불가)" value={server.ip} readOnly disabled />
         ) : (
           <Input label="IP" value={ip} onChange={(e) => setIp(e.target.value)} placeholder="192.168.100.x" required />
+        )}
+        {server?.first_seen_at && (
+          <div>
+            <label style={labelStyle}>OS <span style={hintStyle}>에이전트 보고 값</span></label>
+            <div style={{ minHeight: "36px", display: "flex", alignItems: "center", color: theme.colors.textSecondary, fontSize: theme.fontSize.base }}>{server.os ?? "-"}</div>
+          </div>
         )}
         {(!server || !server.first_seen_at) && (
           <div>
@@ -211,7 +232,16 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
           </select>
         </div>
         <div>
-          <label style={labelStyle}>용도 (여러 개면 줄 추가 — 저장은 콤마로 합침)</label>
+          <label style={labelStyle}>담당자</label>
+          <ComboInput value={manager} onChange={setManager} options={managerOptions} placeholder="이름" style={selectStyle} />
+        </div>
+        <div>
+          <label style={labelStyle}>설치 위치 <span style={hintStyle}>호스트 IP 면 그 위의 VM</span></label>
+          <ComboInput value={location} onChange={setLocation} options={[{ value: SERVER_ROOM }, ...locationOptions]} placeholder="Server Room 또는 호스트 IP" style={selectStyle} />
+        </div>
+        </div>
+        <div>
+          <label style={labelStyle}>용도 <span style={hintStyle}>여러 개면 줄을 더합니다</span></label>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             {(purposes.length === 0 ? [""] : purposes).map((v, i) => (
               <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 20px", gap: "6px", alignItems: "center" }}>
@@ -222,14 +252,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
             <button type="button" onClick={() => setPurposes((prev) => [...(prev.length === 0 ? [""] : prev), ""])} style={addBtn}>+ 용도 추가</button>
           </div>
         </div>
-        <div>
-          <label style={labelStyle}>담당자</label>
-          <ComboInput value={manager} onChange={setManager} options={managerOptions} placeholder="이름" style={selectStyle} />
-        </div>
-        <div>
-          <label style={labelStyle}>설치 위치</label>
-          <ComboInput value={location} onChange={setLocation} options={[{ value: SERVER_ROOM }, ...locationOptions]} placeholder="Server Room 또는 호스트 IP" style={selectStyle} />
-        </div>
+        <div style={sectionStyle}>접속</div>
         <div>
           <label style={labelStyle}>접속 계정 — 방법 | 포트 | 계정 | 비밀번호 (한 서버에 여러 줄){server ? ". 비밀번호는 바꿀 때만 입력" : ""}</label>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -266,6 +289,7 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
         </div>
         {ipRows("접근 허용 IP (이 서버로 들어올 수 있는 IP) — IP | 설명", allowedIps, setAllowedIps, "192.168.100.0/24", "사내망", allowedOpts)}
         {ipRows("허용된 외부 IP (이 서버가 나가는 외부 IP) — IP | 설명", outboundIps, setOutboundIps, "1.2.3.4", "업데이트 서버", outboundOpts)}
+        <div style={sectionStyle}>기록 · 설치</div>
         <div>
           <label style={labelStyle}>장비 이력 — 날짜 | 내용 (작성자는 저장 시 로그인 이름)</label>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -339,16 +363,36 @@ export function ServerForm({ isOpen, onClose, server, onSubmit }: ServerFormProp
             </select>
           </div>
         )}
-        {!server && (
-          <p style={{ margin: 0, fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>
-            에이전트를 설치하면 자동으로 등록되므로, 직접 등록은 에이전트를 설치할 수 없는 장비(NAS·스위치 등)에만 쓰세요.
-          </p>
-        )}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "8px", marginTop: "4px" }}>
+          {server && can(ServerFeature.MANAGE) && (
+            <button
+              type="button"
+              onClick={() => setDeleting(true)}
+              style={{ marginRight: "auto", border: "none", background: "none", padding: 0, color: theme.colors.dangerSoftText, fontFamily: theme.fontFamily, fontSize: theme.fontSize.sm, cursor: "pointer" }}
+            >
+              이 서버 삭제
+            </button>
+          )}
           <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
           <Button type="submit" disabled={saving}>{server?.status === 1 ? "승인" : server ? "저장" : "등록"}</Button>
         </div>
       </form>
+      {server && (
+        <ConfirmModal
+          isOpen={deleting}
+          title="서버 삭제"
+          confirmLabel="삭제"
+          busyLabel="지우는 중…"
+          danger
+          onClose={() => setDeleting(false)}
+          onConfirm={async () => {
+            await deleteServer(server.idx);
+            onDeleted?.();
+          }}
+        >
+          <b style={{ color: theme.colors.text }}>{serverTitle(server)}</b> (<span style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>{server.ip}</span>) 를 지웁니다. 지표 이력 · 디스크 · 이벤트가 함께 지워지고 되돌릴 수 없습니다.
+        </ConfirmModal>
+      )}
     </Modal>
   );
 }

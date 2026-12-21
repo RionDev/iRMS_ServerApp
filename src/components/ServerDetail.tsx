@@ -1,12 +1,12 @@
 import { Button } from "@common/components/Button";
+import { Chip } from "@common/components/StatusBadge";
 import { Modal } from "@common/components/Modal";
 import { Input } from "@common/components/Input";
 import { useFeatures } from "@common/hooks/useFeatures";
 import { useThemeStore } from "@common/stores/themeStore";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SERVER_APP, ServerFeature } from "../features";
 import {
-  deleteServer,
   getServerCredentials,
   getServerEvents,
   getServerHistory,
@@ -14,13 +14,13 @@ import {
   getServerMetrics,
 } from "../services/serverService";
 import type { MetricPoint, Server, ServerCredential, ServerEvent, ServerHardware, ServerHistory } from "../types/server";
-import { driftLabel, formatDateTime, hoursLabel, sizeLabel, stateReasons, timeAgo, uptimeLabel, serverTitle, teamLabel } from "../utils/format";
+import { driftLabel, formatDateTime, sizeLabel, stateReasons, timeAgo, uptimeLabel, serverTitle, teamLabel } from "../utils/format";
 import { InstallGuideModal } from "./InstallGuide";
 import { displayPort, parsePorts } from "../utils/ports";
 import { parseIpList } from "../utils/iplist";
 import { Meter } from "./Meter";
 import { Sparkline } from "./Sparkline";
-import { StateBadge, stateColor } from "./StateBadge";
+import { StateBadge } from "./StateBadge";
 import { HoverCard } from "./HoverCard";
 import { StorageTable } from "./StorageTable";
 
@@ -28,18 +28,20 @@ interface ServerDetailProps {
   server: Server;
   onClose: () => void;
   onEdit: (s: Server) => void;
-  onAfterDelete: () => void;
   /** 접속 정보 모달이 열려 있는 동안 true — 목록 자동 새로고침을 멈추기 위해 */
   onModalChange?: (open: boolean) => void;
   /** 바뀌면 이력·지표·저장소를 다시 읽는다 (저장 직후·자동 새로고침) */
   reloadKey?: number;
 }
 
+type Tab = "overview" | "services" | "storage" | "log";
+
 /**
- * 목업 drawer: 헤더(배지+호스트명+액션) → dl(IP·그룹·OS·사양·가동 시간·에이전트·마지막 수신)
- *   → 현재 자원 미터 → CPU 최근 30분 → 감시 서비스 → 디스크 S.M.A.R.T / RAID → 최근 이벤트(에이전트) → 장비 이력(사람이 적는 기록)
+ * 서버 상세 서랍(720) — 머리(이름 · 상태 배지 · 승인 대기 · ×, 아래 IP · OS · 수신 시각) → 경고 사유 상자
+ *   → 탭 [개요 · 감시 서비스/VM · 저장소 · 기록] → 아래 고정 단추 줄(승인 · 접속 정보 · 정보 수정).
+ * 머리 · 탭 · 단추 줄은 그대로 두고 탭 내용만 스크롤한다. 삭제는 [정보 수정] 창 안에 있다.
  */
-export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModalChange, reloadKey }: ServerDetailProps) {
+export function ServerDetail({ server: s, onClose, onEdit, onModalChange, reloadKey }: ServerDetailProps) {
   const { theme } = useThemeStore();
   const { can } = useFeatures(SERVER_APP);
   const [metrics, setMetrics] = useState<MetricPoint[]>([]);
@@ -53,11 +55,12 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
   const [cred, setCred] = useState<ServerCredential[] | null>(null);
   const [credBusy, setCredBusy] = useState(false);
   const [credError, setCredError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
 
   const prevIdx = useRef<number | null>(null);
   useEffect(() => {
     let mounted = true;
-    if (prevIdx.current !== s.idx) { setMetrics([]); setHw(null); setEvents([]); setCred(null); setHistory([]); prevIdx.current = s.idx; }   // 다른 서버로 바뀔 때만 비운다 — 같은 서버 새로고침은 기존 값 유지 (깜빡임 없음)
+    if (prevIdx.current !== s.idx) { setMetrics([]); setHw(null); setEvents([]); setCred(null); setHistory([]); setTab("overview"); prevIdx.current = s.idx; }   // 다른 서버로 바뀔 때만 비운다 — 같은 서버 새로고침은 기존 값 유지 (깜빡임 없음)
     getServerHistory(s.idx, 20).then((p) => mounted && setHistory(p.items)).catch(() => {});
     getServerMetrics(s.idx, 30).then((p) => mounted && setMetrics(p)).catch(() => {});
     getServerHardware(s.idx).then((h) => mounted && setHw(h)).catch(() => {});
@@ -66,8 +69,8 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
   }, [s.idx, s.updated_at, reloadKey]);
 
   const secTitle = (t: string, extra?: ReactNode) => (
-    <p style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "18px 0 8px", fontSize: theme.fontSize.sm, fontWeight: 700, color: theme.colors.textMuted, letterSpacing: ".02em" }}>
-      <span>{t}</span>{extra}
+    <p style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 8px", fontSize: theme.fontSize.sm, fontWeight: 600, color: theme.colors.textSecondary }}>
+      <span>{t}</span>{extra && <span style={{ fontWeight: 400, color: theme.colors.textMuted }}>{extra}</span>}
     </p>
   );
   const dl = (rows: [string, ReactNode][]) => (
@@ -88,19 +91,8 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
       ))}
     </tbody></table>
   );
-  const rowLine: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${theme.colors.surfaceMuted}`, fontSize: theme.fontSize.base, gap: "8px" };
-  const healthColor = (h: string | null) => {
-    const v = (h ?? "").toLowerCase();
-    if (v === "passed" || v === "ok") return theme.colors.success;
-    if (v === "failed" || v === "degraded") return theme.colors.danger;
-    if (v === "rebuilding" || v === "warn") return theme.colors.warning;
-    return theme.colors.textMuted;
-  };
+  const rowLine: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${theme.colors.border}`, fontSize: theme.fontSize.base, gap: "8px" };
 
-  const handleDelete = async () => {
-    if (!confirm(`${s.ip} 서버를 삭제할까요? 이력·디스크·이벤트가 함께 지워집니다.`)) return;
-    try { await deleteServer(s.idx); onAfterDelete(); onClose(); } catch { /* interceptor alert */ }
-  };
 
   const handleCred = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,174 +108,245 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
 
   const spec = [s.cpu, s.memory].filter(Boolean).join(" · ") || null;
   const driftWarn = s.time_drift_sec != null && Math.abs(s.time_drift_sec) > 60;
+  const closeCred = () => { setCredOpen(false); setCred(null); setMyPw(""); setCredError(null); };
+  const c = theme.colors;
 
-  return (
-    <div style={{ padding: "24px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
-        <div>
-          <StateBadge server={s} />{s.status === 1 && <span style={{ marginLeft: "8px", fontSize: theme.fontSize.sm, fontWeight: 600, color: theme.colors.warning }}>승인 대기 — 에이전트가 자동 등록한 서버. "승인" 으로 관리 팀을 정하세요</span>}
-          <h2 style={{ margin: "8px 0 0", fontSize: theme.fontSize.xxl, color: theme.colors.text }}>{serverTitle(s)}</h2>
-          {(s.state === "warning" || s.state === "danger") && (
-            <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: theme.fontSize.sm, color: stateColor(theme, s.state) }}>
-              {stateReasons(s).map((r) => <li key={r}>{r}</li>)}
-            </ul>
-          )}
-        </div>
-        <Button variant="secondary" onClick={onClose}>닫기</Button>
+  // ESXi 는 목록 전부가 VM. 그 외(VirtualBox 호스트 등)는 desc 가 "… VM" 인 항목만 VM 으로 떼어 따로 보인다
+  const isEsxi = !!s.os?.startsWith("VMware");
+  const isVm = (v: { desc?: string | null }) => isEsxi || /\bvm$/i.test((v.desc ?? "").trim());
+  const vms = s.service_list.filter(isVm);
+  const svcs = s.service_list.filter((v) => !isVm(v));
+  const svcTabLabel = isEsxi ? "VM" : "감시 서비스";
+  const svcTabCount = isEsxi ? vms.length : svcs.length + vms.length;
+
+  const bad = s.state === "warning" || s.state === "danger";
+  const pending = s.status === 1;
+  const canManage = can(ServerFeature.MANAGE);
+  const canCred = can(ServerFeature.CREDENTIALS) && s.can_view_credentials;
+  const subParts = [s.ip, s.os ? `${s.os}${s.arch ? ` (${s.arch})` : ""}` : null, s.first_seen_at ? `${timeAgo(s.updated_at)} 수신` : "보고 없음"].filter(Boolean) as string[];
+
+  const svcRow = (v: { name: string; state: string; desc?: string | null }, showDesc: boolean) => (
+    <div key={v.name} style={rowLine}>
+      <span style={{ minWidth: 0 }}><span style={mono}>{v.name}</span>{showDesc && v.desc ? <span style={{ color: c.textMuted, marginLeft: "8px" }}>{v.desc}</span> : null}</span>
+      <StateBadge state={s.online ? (v.state === "running" ? "ok" : v.state === "off" ? "offline" : "danger") : "unreported"} label={!s.online ? "알 수 없음" : v.state === "running" ? "실행 중" : v.state === "off" ? "꺼짐" : "중지"} />
+    </div>
+  );
+  const empty = (t: string) => <p style={{ color: c.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>{t}</p>;
+  const tableSm = (rows: ReactNode) => <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>{rows}</tbody></table>;
+
+  const resourceBox = (label: string, v: number | null, show: boolean) => (
+    <div style={{ padding: "10px 12px", border: `1px solid ${c.border}`, borderRadius: theme.radius.md, minWidth: 0 }}>
+      <div style={{ fontSize: theme.fontSize.sm, color: c.textMuted, marginBottom: "6px" }}>{label}</div>
+      <Meter value={show ? v : null} width="100%" />
+    </div>
+  );
+
+  const overview = (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "8px" }}>
+        {resourceBox("CPU", s.cpu_pct, s.online)}
+        {resourceBox("메모리", s.mem_pct, s.online)}
+        {resourceBox("디스크", s.disk_used_pct, true)}
       </div>
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
-        {s.status === 1 && can(ServerFeature.MANAGE) && <Button onClick={() => onEdit(s)} title="관리 팀을 정하고 저장하면 승인됩니다">승인</Button>}
-        {s.state === "unreported" && !s.first_seen_at && <Button onClick={() => setInstallOpen(true)}>에이전트 설치</Button>}
-        {can(ServerFeature.CREDENTIALS) && s.can_view_credentials && <Button variant="secondary" onClick={() => setCredOpen(true)}>접속 정보</Button>}
-        {can(ServerFeature.MANAGE) && <Button variant="secondary" onClick={() => onEdit(s)}>정보 수정</Button>}
-        {can(ServerFeature.MANAGE) && <Button variant="secondary" onClick={handleDelete} style={{ color: theme.colors.danger }}>삭제</Button>}
-      </div>
+      {secTitle("CPU 최근 30분", s.hw_generation > 1 ? "현재 장비만 · 교체 전 이력은 DB 보관" : undefined)}
+      <Sparkline values={metrics.map((p) => p.cpu_pct)} height={40} />
 
-      {s.state === "unreported" && (
-        <p style={{ margin: "0 0 12px", fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>
-          {s.first_seen_at
-            ? `에이전트(argus) 보고가 끊겼습니다 — 마지막 수신 ${timeAgo(s.updated_at)}. 서버가 꺼졌거나 네트워크·에이전트가 멈춘 상태입니다. 일부러 꺼 둔 장비면 정보 수정에서 "오프라인" 으로 두세요.`
-            : '에이전트(argus) 보고가 아직 없습니다. 에이전트가 설치되지 않은 상태입니다. 설치 순서는 위 "에이전트 설치" 버튼.'}
-        </p>
-      )}
-      <InstallGuideModal isOpen={installOpen} onClose={() => setInstallOpen(false)} intro={<span><b style={mono}>{s.ip}</b> 에 에이전트(argus)를 설치하는 순서입니다. 설치 뒤 1~2분이면 상태가 올라옵니다.</span>} />
-      {!s.purpose && !s.manager && (
-        <p style={{ margin: "0 0 12px", fontSize: theme.fontSize.sm, color: theme.colors.warning }}>
-          용도·담당자가 비어 있습니다. "정보 수정"에서 채우세요.
-        </p>
-      )}
-
+      {secTitle("기본 정보", !s.purpose && !s.manager ? <span style={{ color: c.warningSoftText }}>용도 · 담당자가 비어 있습니다 — [정보 수정]에서 채우세요</span> : undefined)}
       {dl([
-        ["IP", <span style={mono}>{s.ip}</span>],
         ["관리 팀", s.teams != null ? teamLabel(s.teams) : null],
-        ["용도", s.purpose],
         ["담당자", s.manager],
+        ["용도", s.purpose],
+        ["설치 위치", s.location],
         ["메모", s.description ? <span style={{ whiteSpace: "pre-wrap" }}>{s.description}</span> : null],
+      ])}
+
+      {secTitle("장비")}
+      {dl([
         ["OS", s.os ? `${s.os}${s.arch ? ` (${s.arch})` : ""}` : null],
         ["사양", spec],
         ["디스크", s.disk_total ? `${sizeLabel(s.disk_total)} 중 ${sizeLabel(s.disks)} 남음${s.disk_used_pct != null ? ` (${s.disk_used_pct}% 사용)` : ""}` : null],
         ["가동 시간", uptimeLabel(s.uptime_sec)],
-        ["서버 시계", <span style={{ color: driftWarn ? theme.colors.warning : undefined }}>{driftLabel(s.time_drift_sec)}</span>],
+        ["서버 시계", <span style={{ color: driftWarn ? c.warningSoftText : undefined }}>{driftLabel(s.time_drift_sec)}</span>],
         ["에이전트", s.agent_version ?? (s.first_seen_at ? "구버전" : "미설치")],
         ["장비 식별자", s.hw_generation > 1
-          ? <span>{s.machine_id ?? "-"} <span style={{ color: theme.colors.warning }}>· {s.hw_generation}번째 장비 (교체 {formatDateTime(s.hw_changed_at)})</span></span>
+          ? <span><span style={mono}>{s.machine_id ?? "-"}</span> <span style={{ color: c.warningSoftText }}>· {s.hw_generation}번째 장비 (교체 {formatDateTime(s.hw_changed_at)})</span></span>
           : (s.machine_id ? <span style={mono} title="에이전트가 읽은 하드웨어 시리얼. 같은 IP 에 다른 시리얼이 오면 장비 교체로 본다">{s.machine_id}</span> : null)],
-        ["마지막 수신", s.first_seen_at ? `${timeAgo(s.updated_at)} (${formatDateTime(s.updated_at)})` : "-"],
+        ["마지막 수신", s.first_seen_at ? `${timeAgo(s.updated_at)} (${formatDateTime(s.updated_at)})` : null],
+      ])}
+
+      {secTitle("접속 · 네트워크")}
+      {dl([
         ["접속", s.account_count > 0 ? (
           <span style={{ display: "inline-flex", gap: "4px", alignItems: "center", flexWrap: "wrap" }}>
-            {s.access_methods.map((m) => <span key={m} style={{ padding: "1px 8px", borderRadius: "999px", border: `1px solid ${theme.colors.border}`, fontSize: theme.fontSize.sm }}>{m}</span>)}
-            <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>· 계정 {s.account_count}개{s.can_view_credentials ? " — [접속 정보] 에서" : ""}</span>
+            {s.access_methods.map((m) => <Chip key={m}>{m}</Chip>)}
+            <span style={{ color: c.textMuted, fontSize: theme.fontSize.sm }}>계정 {s.account_count}개{canCred ? " — [접속 정보]에서" : ""}</span>
           </span>
         ) : null],
-        ["설치 위치", s.location],
-        ["컴파일러", (s.installs ?? []).some((x) => x.kind === "compiler") ? (
-          <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
-            {s.installs.filter((x) => x.kind === "compiler").map((x) => (
+        ["허용된 외부 IP", s.outbound_ips ? ipTable(s.outbound_ips) : null],
+        ["사용 포트", s.ports ? tableSm(parsePorts(s.ports).map((p, i) => (
+          <tr key={i}>
+            <td style={{ padding: "1px 10px 1px 0", color: c.textMuted }}>{p.purpose || "-"}</td>
+            <td style={{ padding: "1px 0", ...mono }}>{displayPort(p.port)}</td>
+          </tr>
+        ))) : null],
+        ["접근 허용 IP", s.allowed_ips ? ipTable(s.allowed_ips) : null],
+      ])}
+
+      {((s.installs ?? []).length > 0) && (
+        <>
+          {secTitle("설치")}
+          {dl([
+            ["설치 항목", (s.installs ?? []).some((x) => x.kind !== "compiler") ? tableSm(s.installs.filter((x) => x.kind !== "compiler").map((x) => (
+              <tr key={x.idx}>
+                <td style={{ padding: "1px 10px 1px 0", fontWeight: 500, verticalAlign: "top" }}>{x.name}</td>
+                <td style={{ padding: "1px 10px 1px 0", ...mono, color: c.textMuted }}>{(x.path ?? "").split(";").map((q) => q.trim()).filter(Boolean).map((q, j) => <div key={j}>{q}</div>)}</td>
+                <td style={{ padding: "1px 0", color: c.textMuted, verticalAlign: "top" }}>{x.description ?? ""}</td>
+              </tr>
+            ))) : null],
+            ["컴파일러", (s.installs ?? []).some((x) => x.kind === "compiler") ? tableSm(s.installs.filter((x) => x.kind === "compiler").map((x) => (
               <tr key={x.idx}>
                 <td style={{ padding: "1px 10px 1px 0", fontWeight: 500 }}>{x.name}</td>
                 <td style={{ padding: "1px 0", ...mono }}>{x.description ?? ""}</td>
               </tr>
-            ))}
-          </tbody></table>
-        ) : null],
-        ["설치 항목", (s.installs ?? []).some((x) => x.kind !== "compiler") ? (
-          <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
-            {s.installs.filter((x) => x.kind !== "compiler").map((x) => (
-              <tr key={x.idx}>
-                <td style={{ padding: "1px 10px 1px 0", fontWeight: 500 }}>{x.name}</td>
-                <td style={{ padding: "1px 10px 1px 0", ...mono, color: theme.colors.textMuted }}>{(x.path ?? "").split(";").map((q) => q.trim()).filter(Boolean).map((q, j) => <div key={j}>{q}</div>)}</td>
-                <td style={{ padding: "1px 0", color: theme.colors.textMuted }}>{x.description ?? ""}</td>
-              </tr>
-            ))}
-          </tbody></table>
-        ) : null],
-        ["사용 포트", s.ports ? (
-          <table style={{ borderCollapse: "collapse", fontSize: theme.fontSize.sm }}><tbody>
-            {parsePorts(s.ports).map((p, i) => (
-              <tr key={i}>
-                <td style={{ padding: "1px 10px 1px 0", color: theme.colors.textMuted }}>{p.purpose || "-"}</td>
-                <td style={{ padding: "1px 0", ...mono }}>{displayPort(p.port)}</td>
-              </tr>
-            ))}
-          </tbody></table>
-        ) : null],
-        ["접근 허용 IP", s.allowed_ips ? ipTable(s.allowed_ips) : null],
-        ["허용된 외부 IP", s.outbound_ips ? ipTable(s.outbound_ips) : null],
-      ])}
+            ))) : null],
+          ])}
+        </>
+      )}
+    </>
+  );
 
-      {secTitle("현재 자원")}
-      {[["CPU", s.cpu_pct, 90, 95], ["메모리", s.mem_pct, 90, 95], ["디스크", s.disk_used_pct, 90, 95]].map(([k, v, w, d]) => (
-        <div key={k as string} style={{ display: "grid", gridTemplateColumns: "60px 1fr", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
-          <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.base }}>{k as string}</span>
-          <Meter value={s.online || k === "디스크" ? (v as number | null) : null} warn={w as number} danger={d as number} width="100%" />
-        </div>
-      ))}
+  const services = (
+    <>
+      {!isEsxi && (
+        <>
+          {secTitle("감시 서비스", svcs.length > 0 ? `${svcs.length}개${s.services_stopped > 0 ? ` · 중지 ${s.services_stopped}` : ""}` : undefined)}
+          {svcs.length === 0
+            ? empty(s.first_seen_at ? "지정된 감시 서비스가 없습니다. 서버 config.env 의 SERVICES 에 이름[:포트] 를 적으면 여기 보입니다." : "-")
+            : svcs.map((v) => svcRow(v, true))}
+        </>
+      )}
+      {(isEsxi || vms.length > 0) && (
+        <>
+          {secTitle("VM", vms.length > 0 ? `${vms.length}개 · 실행 ${vms.filter((v) => v.state === "running").length}` : undefined)}
+          {vms.length === 0 ? empty("-") : vms.map((v) => svcRow(v, false))}
+        </>
+      )}
+    </>
+  );
 
-      {secTitle("CPU 최근 30분", s.hw_generation > 1 ? <span style={{ fontWeight: 400 }}>현재 장비만 · 교체 전 이력은 DB 보관</span> : undefined)}
-      <Sparkline values={metrics.map((p) => p.cpu_pct)} />
-
-      {(() => {
-        // ESXi 는 목록 전부가 VM. 그 외(VirtualBox 호스트 등)는 desc 가 "… VM" 인 항목만 VM 으로 떼어 따로 보인다
-        const isEsxi = !!s.os?.startsWith("VMware");
-        const isVm = (v: { desc?: string | null }) => isEsxi || /\bvm$/i.test((v.desc ?? "").trim());
-        const vms = s.service_list.filter(isVm);
-        const svcs = s.service_list.filter((v) => !isVm(v));
-        const row = (v: { name: string; state: string; desc?: string | null }, showDesc: boolean) => (
-          <div key={v.name} style={rowLine}>
-            <span><span style={mono}>{v.name}</span>{showDesc && v.desc ? <span style={{ color: theme.colors.textMuted, marginLeft: "8px" }}>— {v.desc}</span> : null}</span>
-            <StateBadge state={s.online ? (v.state === "running" ? "ok" : v.state === "off" ? "offline" : "danger") : "unreported"} label={!s.online ? "알 수 없음" : v.state === "running" ? "실행 중" : v.state === "off" ? "꺼짐" : "중지"} />
-          </div>
-        );
-        return (
-          <>
-            {!isEsxi && (
-              <>
-                {secTitle("감시 서비스", svcs.length > 0 ? <span style={{ fontWeight: 400 }}>{svcs.length}개{s.services_stopped > 0 ? ` · 중지 ${s.services_stopped}` : ""}</span> : undefined)}
-                {svcs.length === 0 ? (
-                  <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>{s.first_seen_at ? "지정된 감시 서비스 없음 — 서버 config.env 의 SERVICES 에 이름[:포트] 를 적으면 여기 표시된다" : "-"}</p>
-                ) : svcs.map((v) => row(v, true))}
-              </>
-            )}
-            {(isEsxi || vms.length > 0) && (
-              <>
-                {secTitle("VM", vms.length > 0 ? <span style={{ fontWeight: 400 }}>{vms.length}개 · 실행 {vms.filter((v) => v.state === "running").length}</span> : undefined)}
-                {vms.length === 0 ? <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>-</p> : vms.map((v) => row(v, false))}
-              </>
-            )}
-          </>
-        );
-      })()}
-
-      {secTitle("저장소", hw ? <span style={{ fontWeight: 400 }}>한 줄 = 디스크 한 개 · 로컬 {hw.disks.length || hw.mounts.filter((m) => m.device).length} · 원격 {hw.mounts.filter((m) => !m.device).length}{hw.mounts[0] ? ` · ${timeAgo(hw.mounts[0].updated_at)}` : ""}</span> : undefined)}
+  const storage = (
+    <>
+      {secTitle("저장소", hw ? `한 줄 = 디스크 한 개 · 로컬 ${hw.disks.length || hw.mounts.filter((m) => m.device).length} · 원격 ${hw.mounts.filter((m) => !m.device).length}${hw.mounts[0] ? ` · ${timeAgo(hw.mounts[0].updated_at)}` : ""}` : undefined)}
       <StorageTable hw={hw} reported={!!s.first_seen_at} />
+    </>
+  );
 
-      {secTitle("최근 이벤트")}
-      {events.length === 0 ? (
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>비정상 종료 이벤트 없음</p>
-      ) : events.map((e) => (
+  const log = (
+    <>
+      {secTitle("최근 이벤트", "에이전트가 보낸 비정상 종료 · 장비 교체")}
+      {events.length === 0 ? empty("비정상 종료 이벤트가 없습니다.") : events.map((e) => (
         <div key={e.idx} style={rowLine}>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <span style={{ color: e.event_type === "hardware_replaced" ? theme.colors.warning : stateColor(theme, "danger"), fontWeight: 600 }}>{e.event_type === "hardware_replaced" ? "장비 교체" : e.event_type}</span>
-            <span style={{ color: theme.colors.textMuted }}> {e.detail}</span>
+            <span style={{ color: e.event_type === "hardware_replaced" ? c.warningSoftText : c.dangerSoftText, fontWeight: 600 }}>{e.event_type === "hardware_replaced" ? "장비 교체" : e.event_type}</span>
+            <span style={{ color: c.textMuted }}> {e.detail}</span>
           </span>
-          <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, whiteSpace: "nowrap" }}>{formatDateTime(e.event_at)}</span>
+          <span style={{ color: c.textMuted, fontSize: theme.fontSize.sm, whiteSpace: "nowrap" }}>{formatDateTime(e.event_at)}</span>
         </div>
       ))}
-
-      {secTitle("장비 이력", <span style={{ fontWeight: 400 }}>IP 변경 · 부품 교체 같은 기록{can(ServerFeature.MANAGE) ? " — 추가·삭제는 [정보 수정]" : ""}</span>)}
-      {history.length === 0 ? (
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, margin: 0 }}>기록 없음</p>
-      ) : history.map((h) => (
+      {secTitle("장비 이력", `IP 변경 · 부품 교체 같은 기록${canManage ? " — 추가 · 삭제는 [정보 수정]" : ""}`)}
+      {history.length === 0 ? empty("기록이 없습니다.") : history.map((h) => (
         <div key={h.idx} style={rowLine}>
           <span style={{ minWidth: 0 }}>
-            <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginRight: "8px", whiteSpace: "nowrap" }}>{h.happened_at}</span>
+            <span style={{ color: c.textMuted, fontSize: theme.fontSize.sm, marginRight: "8px", whiteSpace: "nowrap" }}>{h.happened_at}</span>
             <span>{h.content}</span>
           </span>
-          <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.sm, whiteSpace: "nowrap" }}>{h.author}</span>
+          <span style={{ color: c.textMuted, fontSize: theme.fontSize.sm, whiteSpace: "nowrap" }}>{h.author}</span>
         </div>
       ))}
+    </>
+  );
 
-      <Modal isOpen={credOpen} onClose={() => { setCredOpen(false); setCred(null); setMyPw(""); setCredError(null); }} title="접속 정보">
+  const tabs: { key: Tab; label: string; count?: number }[] = [
+    { key: "overview", label: "개요" },
+    { key: "services", label: svcTabLabel, count: svcTabCount },
+    { key: "storage", label: "저장소" },
+    { key: "log", label: "기록" },
+  ];
+  const tabBtn = (t: { key: Tab; label: string; count?: number }) => {
+    const on = tab === t.key;
+    return (
+      <button
+        key={t.key}
+        type="button"
+        role="tab"
+        aria-selected={on}
+        onClick={() => setTab(t.key)}
+        style={{
+          height: "40px", padding: "0 14px", display: "inline-flex", alignItems: "center", gap: "6px",
+          border: 0, borderBottom: `2px solid ${on ? c.primary : "transparent"}`, marginBottom: "-1px", background: "none",
+          color: on ? c.primarySoftText : c.textSecondary, fontWeight: on ? 600 : 400,
+          fontSize: theme.fontSize.base, fontFamily: theme.fontFamily, cursor: "pointer",
+        }}
+      >
+        {t.label}
+        {t.count !== undefined && <span style={{ color: c.textMuted, fontWeight: 400 }}>{t.count}</span>}
+      </button>
+    );
+  };
+
+  // 머리 · 탭 · 단추 줄은 고정, 탭 내용만 스크롤
+  const shell: CSSProperties = { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 };
+
+  return (
+    <div style={shell}>
+      <header style={{ flex: "none", padding: "16px 24px 0" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", minHeight: "32px" }}>
+          <h2 style={{ margin: 0, fontSize: theme.fontSize.xl, fontWeight: 600, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{serverTitle(s)}</h2>
+          <StateBadge server={s} />
+          {pending && <Chip>승인 대기</Chip>}
+          <span style={{ flex: 1 }} />
+          <Button variant="ghost" size="sm" icon="x" aria-label="상세 닫기" onClick={onClose} />
+        </div>
+        <div style={{ marginTop: "2px", fontSize: theme.fontSize.sm, color: c.textMuted }}>
+          {subParts.map((t, i) => <span key={i}>{i > 0 && " · "}<span style={i === 0 ? mono : undefined}>{t}</span></span>)}
+        </div>
+        {(bad || pending || s.state === "unreported") && (
+          <div style={{
+            marginTop: "12px", padding: "10px 12px", borderRadius: theme.radius.md, fontSize: theme.fontSize.sm,
+            background: bad ? (s.state === "danger" ? c.dangerSoft : c.warningSoft) : c.surfaceMuted,
+            color: bad ? (s.state === "danger" ? c.dangerSoftText : c.warningSoftText) : c.textSecondary,
+            display: "flex", flexDirection: "column", gap: "4px",
+          }}>
+            {bad && <div><b style={{ fontWeight: 600 }}>{s.state === "danger" ? "위험" : "경고"} 사유</b> — {stateReasons(s).join(" · ")}</div>}
+            {s.state === "unreported" && (
+              <div>
+                {s.first_seen_at
+                  ? `에이전트(argus) 보고가 끊겼습니다 — 마지막 수신 ${timeAgo(s.updated_at)}. 서버가 꺼졌거나 네트워크 · 에이전트가 멈춘 상태입니다. 일부러 꺼 둔 장비면 [정보 수정]에서 "오프라인" 으로 두세요.`
+                  : "에이전트(argus) 보고가 아직 없습니다. 에이전트를 설치해야 상태가 올라옵니다."}
+              </div>
+            )}
+            {pending && <div><b style={{ fontWeight: 600 }}>승인 대기</b> — 에이전트가 자동 등록한 서버입니다. [승인]으로 관리 팀을 정하세요.</div>}
+          </div>
+        )}
+        <div role="tablist" aria-label="상세 보기" style={{ display: "flex", marginTop: "8px", borderBottom: `1px solid ${c.border}` }}>
+          {tabs.map(tabBtn)}
+        </div>
+      </header>
+
+      <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: tab === "overview" ? "16px 24px 24px" : "0 24px 24px" }}>
+        {tab === "overview" ? overview : tab === "services" ? services : tab === "storage" ? storage : log}
+      </div>
+
+      <footer style={{ flex: "none", display: "flex", alignItems: "center", gap: "8px", padding: "12px 24px", borderTop: `1px solid ${c.border}`, background: c.surface }}>
+        {pending && canManage && <Button onClick={() => onEdit(s)} title="관리 팀을 정하고 저장하면 승인됩니다">승인</Button>}
+        {s.state === "unreported" && !s.first_seen_at && <Button variant="secondary" onClick={() => setInstallOpen(true)}>에이전트 설치</Button>}
+        {canCred && <Button variant="secondary" onClick={() => setCredOpen(true)}>접속 정보</Button>}
+        {canManage && <Button variant="secondary" onClick={() => onEdit(s)}>정보 수정</Button>}
+        {canManage && <span style={{ marginLeft: "auto", fontSize: theme.fontSize.sm, color: c.textMuted }}>삭제는 [정보 수정] 창 안에</span>}
+      </footer>
+
+      <InstallGuideModal isOpen={installOpen} onClose={() => setInstallOpen(false)} intro={<span><b style={mono}>{s.ip}</b> 에 에이전트(argus)를 설치하는 순서입니다. 설치 뒤 1~2분이면 상태가 올라옵니다.</span>} />
+      <Modal isOpen={credOpen} onClose={closeCred} title="접속 정보">
         {cred ? (
           cred.length === 0 ? <p style={{ margin: 0, color: theme.colors.textMuted, fontSize: theme.fontSize.sm }}>등록된 계정이 없습니다. "정보 수정"에서 접속 계정을 추가하세요.</p> : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: theme.fontSize.base }}>
@@ -302,7 +365,10 @@ export function ServerDetail({ server: s, onClose, onEdit, onAfterDelete, onModa
           <form onSubmit={handleCred}>
             <p style={{ margin: "0 0 12px", fontSize: theme.fontSize.sm, color: theme.colors.textMuted }}>본인 비밀번호로 다시 인증합니다. 조회는 감사 로그에 남습니다.</p>
             <Input label="내 비밀번호" type="password" value={myPw} onChange={(e) => { setMyPw(e.target.value); setCredError(null); }} autoComplete="current-password" autoFocus error={credError ?? undefined} />
-            <div style={{ display: "flex", justifyContent: "flex-end" }}><Button type="submit" disabled={credBusy || !myPw}>확인</Button></div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+              <Button type="button" variant="secondary" onClick={closeCred}>취소</Button>
+              <Button type="submit" disabled={credBusy || !myPw} busy={credBusy} busyLabel="확인 중…">확인</Button>
+            </div>
           </form>
         )}
       </Modal>
